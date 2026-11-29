@@ -14,7 +14,9 @@ const normalizeMetric = value => value === 'vol' ? 'vol' : 'time'
 // With `counts` ({ 'YYYY-MM-DD': n }) it draws those instead, with no Time/Volume switch: the
 // progress-photo gallery's chart of the days that have photos (#949). `legend` is then the
 // [fewer, more] words at the ends of the scale and `countLabel(n)` a day's tooltip.
-export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChange, counts, legend, countLabel }) {
+// `counters` (lib/stats-scope.js, the All scope): time only, no Volume switch and no volume in a
+// day's tooltip, since All never shows a load.
+export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChange, counts, legend, countLabel, counters = false }) {
   const wrapRef = useRef(null)
   const [localMetric, setLocalMetric] = useState(() => normalizeMetric(selectedMetric ?? S?.heatmapMetric))
   useEffect(() => { if (wrapRef.current) wrapRef.current.scrollLeft = wrapRef.current.scrollWidth }, [])
@@ -78,7 +80,7 @@ export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChan
       const cls = 'hm-c l' + level(a) + (ks && ks.length > 1 ? ' two' : '') + (note ? ' noted' : '') + (key === todayISO() ? ' today' : '') + (day > today ? ' future' : '')
       cells.push(<div key={d} className={cls} data-kind={ks ? ks.join(' ') : undefined}
         style={ks ? { '--kind': kindColor(S, ks[0]), ...(ks[1] ? { '--kind-2': kindColor(S, ks[1]) } : {}) } : undefined}
-        title={key + (ks ? ` · ${ks.map(kindLabel).join(', ')}` : '') + (a && counts ? ` · ${countLabel ? countLabel(a.n) : a.n}` : a ? ` · ${tn('{0} workout', '{0} workouts', a.n)} · ${t('{0} min', a.min)} · ${fmtVol(a.vol, S.unit)}` : note ? ` · ${dayNoteLine(note, t)}` : '')}
+        title={key + (ks ? ` · ${ks.map(kindLabel).join(', ')}` : '') + (a && counts ? ` · ${countLabel ? countLabel(a.n) : a.n}` : a ? ` · ${tn('{0} workout', '{0} workouts', a.n)} · ${t('{0} min', a.min)}${counters ? '' : ' · ' + fmtVol(a.vol, S.unit)}` : note ? ` · ${dayNoteLine(note, t)}` : '')}
         {...tappable(a || note ? () => onDay?.(key) : undefined)} />)
     }
     cols.push(<div key={wk} className="hm-col">{cells}</div>)
@@ -86,7 +88,7 @@ export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChan
 
   const [less, more] = counts ? (legend || ['', '']) : [t(metric === 'vol' ? 'Less volume' : 'Less time'), t(metric === 'vol' ? 'More volume' : 'More time')]
   return <>
-    {!counts && <Segmented value={metric} onChange={changeMetric}
+    {!counts && !counters && <Segmented value={metric} onChange={changeMetric}
       options={[{ value: 'time', label: t('Time') }, { value: 'vol', label: t('Volume') }]} />}
     <div className="hm-wrap" ref={wrapRef}>
       <div className="hm-months" style={{ marginInlineStart: 30 }}>{months}</div>

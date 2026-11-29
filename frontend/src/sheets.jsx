@@ -4019,7 +4019,8 @@ export const calendarSheet = (start, { help = false } = {}) => ui().openSheet(cl
 // `onRepeat`: a button on the row that copies this workout into a new session today (History).
 // A row with a control of its own is not a button itself (card dismiss pass): the text opens the
 // workout, stretched over the row (.tap-main), and the repeat button sits above it.
-export function WorkoutRow({ w, onClick, tour, onRepeat }) {
+// `counters` (lib/stats-scope.js, the All scope of Stats): no volume and no PR badge on the row.
+export function WorkoutRow({ w, onClick, tour, onRepeat, counters = false }) {
   const st = useStore(s => s.S)
   const glyph = glyphOf((st.routines.find(r => r.id === w.routineId) || {}).emoji)
   const mediaN = workoutMediaCount(w)
@@ -4028,10 +4029,10 @@ export function WorkoutRow({ w, onClick, tour, onRepeat }) {
   const kind = kindsOn(st) ? kindOf(w, st) : null
   const icon = <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19, ...(kind ? { '--kind': kindColor(st, kind) } : {}) }}><Icon name={glyph} /></span>
   const text = <><div className="tt">{w.name}</div>
-    <div className="ss">{kind && <><KindTag kind={kind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></>
+    <div className="ss">{kind && <><KindTag kind={kind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), ...(counters ? [] : [fmtVol(sessionVolume(w, st), st.unit)])].join(' · ')}</div></>
   const tail = <>
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
-    {w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
+    {!counters && w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
   </>
   if (onRepeat) return <div className="item tap-host" data-tour={tour}>
     {icon}

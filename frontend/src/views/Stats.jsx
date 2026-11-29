@@ -5,7 +5,7 @@ import { useStore } from '../store/useStore.js'
 import { countedS } from '../lib/counted-log.js'
 import { dayPhotosOf, serverTakesDayPhotos } from '../lib/day-photos.js'
 import { EXIDX, matchExercise, betterWeight, isAssisted } from '../lib/exercises.js'
-import { lastBW, setLabel, modeOf, effortOf, entriesForExercise, metricEntriesForExercise, metricModeForEntry, bestWeightForEntry, completedRepsOf, workoutDay, workoutAt, lifetimeVolume } from '../lib/history.js'
+import { lastBW, setLabel, fmtSec, modeOf, effortOf, entriesForExercise, metricEntriesForExercise, metricModeForEntry, bestWeightForEntry, completedRepsOf, workoutDay, workoutAt, lifetimeVolume } from '../lib/history.js'
 import { fmtNum, fmtDate, fmtVol, fmtDur, todayISO, isoOf, weekKey, weekStartOf, exerciseNameText } from '../lib/format.js'
 import { entryTimes, exerciseTimeRows } from '../lib/exercise-time.js'
 import { speedUnitOf, speedLabel, toSpeed } from '../lib/speed.js'
@@ -55,6 +55,9 @@ import { exView, exUnitOf, shownWeight } from '../lib/ex-unit.js'
 import { isOn } from '../lib/modules.js'
 import { activityStimuli } from '../lib/activities.js'
 import { isoRun } from '../lib/bidi.js'
+import { statsScope, scopedStats, pickStatsScope, scopeCounters } from '../lib/stats-scope.js'
+import { SCOPE_ALL, KIND_HOME, repsSince, bestRepSets, dayStreak, restVsPlan } from '../lib/workout-kind.js'
+import { KindSwitch, KindTag } from '../components/KindTag.jsx'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
@@ -576,10 +579,99 @@ export function StatsIndex({ sections }) {
   </nav>
 }
 
+// Home and gym apart (lib/stats-scope.js): Gym and Home are each the whole of Stats over that
+// kind's workouts only, All is the counters and nothing that weighs one kind against the other.
+// The scope is applied here, once, so no card below can read the other kind. With one kind in
+// use there is no switch and Stats is what it always was.
 export default function Stats() {
-  const nav = useNavigate()
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
-  const S = countedS(useStore(s => s.S))
+  const all = countedS(useStore(s => s.S))
+  const scope = statsScope(all)
+  const [, redraw] = useState(0)
+  const S = useMemo(() => scopedStats(all, scope), [all, scope])
+  const scopeBar = scope ? <div className="stats-scope" data-stats-scope={scope}>
+    <KindSwitch all value={scope} onChange={v => { pickStatsScope(v); redraw(n => n + 1) }} of={t('Stats')} />
+  </div> : null
+  if (scope === SCOPE_ALL) return <StatsAll S={all} scopeBar={scopeBar} />
+  // Remounted per scope: the exercise picked in Gym means nothing in Home.
+  return <StatsBody key={scope || 'one'} S={S} all={all} scope={scope} scopeBar={scopeBar} />
+}
+
+const statsHeader = nav => <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
+  <div className="row" style={{ gap: 8 }}>
+    <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
+    <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
+  </div></div>
+
+/* All: home and gym together, as counters only (lib/stats-scope.js scopeCounters). No volume, no
+   record, no 1RM and no progress curve: those live in Gym and in Home, each on its own. */
+export function StatsAll({ S, scopeBar }) {
+  const nav = useNavigate()
+  const c = scopeCounters(S, SCOPE_ALL)
+  const workouts = S.workouts
+  const recent = [...workouts].reverse().slice(0, RECENT_ROWS)
+  return <>
+    {statsHeader(nav)}
+    {scopeBar}
+    <section className="stats-sect" data-stats-all aria-label={t('All')}>
+      <div className="kpis two" data-stats-counters>
+        <div className="tile"><div className="l">{t('Workouts')}</div><div className="v">{c.workouts}</div></div>
+        <div className="tile"><div className="l">{t('Sets')}</div><div className="v">{fmtNum(c.sets)}</div></div>
+        <div className="tile"><div className="l">{t('Minutes')}</div><div className="v">{fmtNum(c.minutes)}</div></div>
+        <div className="tile"><div className="l">{t('Days per week')}</div><div className="v">{fmtNum(c.daysPerWeek)}</div></div>
+      </div>
+      <p className="small muted" style={{ margin: '0 4px 12px' }}>{t('Home and gym together, as counts only. Loads, records and progress are in Gym and in Home, each on its own.')}</p>
+      <div className="card">
+        <h2>{t('Activity (last 12 months)')}</h2>
+        <Heatmap S={S} metric="time" counters
+          onDay={iso => { const ws = workouts.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }} />
+      </div>
+      {workouts.length > 0 && <>
+        <div className="row between stats-list-h">
+          <h4 className="sec" style={{ margin: 0 }}>{t('Recent workouts')}</h4>
+          <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav('/history')}>{t('All')} {workouts.length}</Button>
+        </div>
+        <div className="list">{recent.map(w => <WorkoutRow key={w.id} w={w} counters onClick={() => workoutDetailSheet(w)} />)}</div>
+      </>}
+    </section>
+  </>
+}
+
+/* Home in reps (lib/workout-kind.js): what light work at home is measured by. Reps a week and a
+   month, days in a row, the best set of each exercise by reps (its load only when it has one, so
+   a push-up never reads "0 kg"), and the rest taken against the rest planned. */
+export function HomeOverviewCard({ S, kind = KIND_HOME }) {
+  const today = todayISO()
+  const week = repsSince(S, kind, weekKey(today, weekStartOf(S)))
+  const month = repsSince(S, kind, today.slice(0, 7) + '-01')
+  const total = repsSince(S, kind)
+  const run = dayStreak(S, kind, today)
+  const best = bestRepSets(S, kind).slice(0, 6)
+  const rest = restVsPlan(S, kind)
+  if (!total.workouts) return null
+  const reps = n => fmtNum(n) + ' ' + t('reps')
+  const nameOf = id => (EXIDX[id] ? exerciseNameFor(EXIDX[id]) : id)
+  return <div className="card" data-home-overview>
+    <h2><KindTag kind={kind} word={false} /> {t('Reps at home')}</h2>
+    <div>
+      <div className="kind-stat"><span>{t('This week')}</span><b>{reps(week.reps)}</b></div>
+      <div className="kind-stat"><span>{t('This month')}</span><b>{reps(month.reps)}</b></div>
+      <div className="kind-stat"><span>{t('All time')}</span><b>{reps(total.reps)}</b></div>
+      <div className="kind-stat"><span>{t('Days in a row')}</span><b>{run.current}{run.best > run.current ? ' · ' + t('Best:') + ' ' + run.best : ''}</b></div>
+      {rest && <div className="kind-stat"><span>{t('Rest between sets')}</span><b>{fmtSec(rest.avg)} · {t('Plan')} {fmtSec(rest.plan)}</b></div>}
+    </div>
+    {best.length > 0 && <>
+      <h4 className="sec" style={{ marginTop: 14 }}>{t('Best set')}</h4>
+      <div data-home-best>{best.map(b => <div key={b.id} className="kind-stat">
+        <span className={EXIDX[b.id] ? exerciseNameClass(EXIDX[b.id]) : undefined}>{nameOf(b.id)}</span>
+        <b>{reps(b.reps)}{b.w > 0 ? ' · ' + fmtNum(shownWeight(S, b.id, b.w)) + ' ' + exUnitOf(S, b.id) : ''}</b>
+      </div>)}</div>
+    </>}
+  </div>
+}
+
+function StatsBody({ S, all, scope, scopeBar }) {
+  const nav = useNavigate()
   const photoUser = useStore(s => s.user)
   const photoConfig = useStore(s => s.config)
   const [range, setRange] = useState(90)
@@ -618,7 +710,8 @@ export default function Stats() {
   const totals = useMemo(() => lifetimeTotals(S), [S.workouts]) // eslint-disable-line react-hooks/exhaustive-deps
   const likeness = likenessOf(S.unit === 'lb' ? lifetime * LB_KG : lifetime)
   // The streak with its best run, freezes and badges (lib/streak.js).
-  const streak = streakInfo(S)
+  // Every workout counts for the streak, home or gym (lib/workout-kind.js): read from all of them.
+  const streak = streakInfo(all)
 
   // Dumbbell weights are read in each exercise's current meaning (lib/dumbbells.js), so the
   // chart and its best compare like with like across a switch between per bell and total.
@@ -910,11 +1003,8 @@ export default function Stats() {
   </>
 
   return <>
-    <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
-      <div className="row" style={{ gap: 8 }}>
-        <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
-        <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
-      </div></div>
+    {statsHeader(nav)}
+    {scopeBar}
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index
         that jumps to them and follows the scroll. It is still one page: every card is where a
@@ -922,6 +1012,8 @@ export default function Stats() {
     <StatsIndex sections={sections} />
 
     <section className="stats-sect" id="stats-overview" data-stats-sect="overview" aria-label={t('Overview')}>
+    {/* Home is measured in reps (lib/workout-kind.js): its own card leads the overview. */}
+    {scope === KIND_HOME && <HomeOverviewCard S={all} kind={scope} />}
     {/* The headline numbers as one divided card: three across, the lifetime total under them at
         full width (a few hundred sessions make a long number). The week streak is not a tile any
         more: it is the card right below, once. */}
@@ -940,9 +1032,9 @@ export default function Stats() {
 
     {workouts.length > 0 && motivationOn && <StreakCard info={streak} onHelp={() => calendarSheet(undefined, { help: true })} />}
     {/* The month's challenges and the trophy shelf (lib/challenges.js), folded to one line. */}
-    {workouts.length > 0 && motivationOn && <ChallengesStatsCard S={S} />}
+    {workouts.length > 0 && motivationOn && <ChallengesStatsCard S={all} />}
     {/* Daily form (v1.4.5): vitals from the phone's health store and what the check-ins say. */}
-    {on('health') && <DailyFormCard S={S} />}
+    {on('health') && <DailyFormCard S={all} />}
     {/* Cardio minutes a week, with a goal if you set one (D#84). */}
     {workouts.length > 0 && <CardioWeekCard S={S} />}
 
