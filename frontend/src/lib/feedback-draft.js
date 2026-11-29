@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from 'react'
 
 export const MAX_MARKS = 10
-const fresh = () => ({ kind: 'bug', text: '', marks: [], requestId: null })
+// urgent: null follows the kind (a bug is urgent, an idea waits in the batch) until the owner flips it.
+const fresh = () => ({ kind: 'bug', text: '', marks: [], requestId: null, urgent: null })
 let draft = fresh()
 const subs = new Set()
 const emit = () => subs.forEach(fn => fn())

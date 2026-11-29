@@ -144,3 +144,35 @@ test('an action goes on with only what was given, and the stage comes back', asy
   await assert.rejects(actOnFeedback({ config: cfg, act: parseAct({ action: 'accept', id: ID }), fetchImpl: async () => ({ status: 409, ok: false, json: async () => ({ ok: false, stage: 'running', error: 'secret' }) }) }),
     e => e.status === 409 && e.code === 'wrong-stage' && e.stage === 'running' && !e.message.includes('secret'));
 });
+
+test('batches: urgent goes with the request only when given; the list carries it and the last release', async () => {
+  assert.equal(parseFeedback({ text: 'x' }).urgent, undefined, 'left to the orchestrator: bug urgent, idea batched');
+  assert.equal(parseFeedback({ text: 'x', urgent: false }).urgent, false);
+  assert.throws(() => parseFeedback({ text: 'x', urgent: 'no' }), e => e instanceof FeedbackError && e.status === 400);
+  let sent;
+  const ok = (body) => async (u, init) => { sent = JSON.parse(init.body); return { status: 200, ok: true, json: async () => ({ ok: true, ...body }) }; };
+  await forwardFeedback({ config: cfg, fb: parseFeedback({ kind: 'idea', text: 'x', urgent: false }), user: { id: 'u', name: 'A' }, fetchImpl: ok({ id: 'fa-1-abc' }) });
+  assert.equal(sent.urgent, false);
+  await forwardFeedback({ config: cfg, fb: parseFeedback({ kind: 'idea', text: 'x' }), user: { id: 'u', name: 'A' }, fetchImpl: ok({ id: 'fa-1-abc' }) });
+  assert.ok(!('urgent' in sent));
+  const out = await listFeedback({ config: cfg, fetchImpl: ok({ items: [{ id: ID, stage: 'staged', urgent: false, releasing: true }, { id: 'fa-1800000000001-ffffff', stage: 'review' }], release: { live: true, status: 'running', startedAt: 5, count: 2, link: 'https://o.dev/#t', brief: 'LEAK' } }) });
+  assert.deepEqual([out.items[0].stage, out.items[0].urgent, out.items[0].releasing], ['staged', false, true]);
+  assert.equal(out.items[1].urgent, true, 'requests from before batches are urgent');
+  assert.deepEqual(out.release, { live: true, status: 'running', startedAt: 5, count: 2, link: 'https://o.dev/#t' });
+  assert.equal((await listFeedback({ config: cfg, fetchImpl: ok({ items: [] }) })).release, null);
+});
+
+test('batches: switching urgency and releasing the batch go on to the orchestrator', async () => {
+  assert.deepEqual(parseAct({ action: 'release' }), { action: 'release', force: false });
+  assert.deepEqual(parseAct({ action: 'release', force: true }), { action: 'release', force: true });
+  assert.equal(parseAct({ action: 'urgent', id: ID, urgent: true }).urgent, true);
+  assert.throws(() => parseAct({ action: 'urgent', id: ID }), e => e.status === 400);
+  let sent;
+  const fetchImpl = async (u, init) => { sent = JSON.parse(init.body); return { status: 200, ok: true, json: async () => ({ ok: true, id: 'fa-1-abc', ids: ['a', 'b'], stage: 'running' }) }; };
+  assert.deepEqual(await actOnFeedback({ config: cfg, act: parseAct({ action: 'release' }), fetchImpl }), { stage: null, count: 2 });
+  assert.deepEqual(sent, { app: 'blackgym', action: 'release' });
+  await actOnFeedback({ config: cfg, act: parseAct({ action: 'release', force: true }), fetchImpl });
+  assert.equal(sent.force, true);
+  await actOnFeedback({ config: cfg, act: parseAct({ action: 'urgent', id: ID, urgent: false }), fetchImpl });
+  assert.deepEqual(sent, { app: 'blackgym', action: 'urgent', id: ID, urgent: false });
+});

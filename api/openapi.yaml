@@ -3593,6 +3593,9 @@ paths:
               description: Either `text` or at least one mark with a note is required.
               properties:
                 kind: { type: string, enum: [bug, idea], default: bug }
+                urgent:
+                  type: boolean
+                  description: 'True: the fix goes live as soon as it is done. False: it waits in the batch and goes live with the others when the owner releases it. Left out, the orchestrator decides: a bug is urgent, an idea is not.'
                 text:
                   type: string
                   maxLength: 4000
@@ -3655,7 +3658,7 @@ paths:
       description: |
         "My fixes": the orchestrator's requests from this app, newest first (up to 60), cut down to
         what the screen draws. `stage` says where one is: `queued`, `running`, `waiting` (the agent
-        asked something: `ask` and `askOptions`), `shipping` (merged, the site is updating), `review`
+        asked something: `ask` and `askOptions`), `staged` (done, waiting in the batch for a release), `shipping` (merged, the site is updating), `review`
         (done, waiting for the owner to check it), `closed` (accepted), `failed`, `cancelled`, `paused`.
         Admin only; 503 with `code: feedback-off` while the bug button is not set up.
       responses:
@@ -3670,6 +3673,16 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/FeedbackItem' }
+                  release:
+                    type: object
+                    nullable: true
+                    description: The last batch release, or null when there has been none.
+                    properties:
+                      live: { type: boolean, description: The batch is going live right now. }
+                      status: { type: string }
+                      startedAt: { type: integer, nullable: true }
+                      count: { type: integer, description: How many requests it carries. }
+                      link: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Not an admin., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '502': { description: 'The orchestrator did not answer or refused.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -3679,12 +3692,14 @@ paths:
     post:
       tags: [admin]
       operationId: postFeedbackAct
-      summary: 'Admin: accept, send back, answer or cancel one bug-button request'
+      summary: 'Admin: accept, send back, answer, cancel or re-prioritise one bug-button request, or release the batch'
       description: |
         The owner's decision on one request, passed to the orchestrator. `accept` closes a request
         that is in `review`; `rework` sends it back with a reason (`note`, required); `reply` answers
         the agent while the request is `waiting` (`choice` is one of its `askOptions`, or `text`);
-        `cancel` stops a request that is not done yet. Anything that does not fit the request's stage is a
+        `cancel` stops a request that is not done yet; `urgent` (with `urgent: true|false`) switches a request that
+        is still being worked between going live at once and waiting in the batch; `release` (no `id`; `force: true`
+        when the last release looks stuck) sends every `staged` request live as one. Anything that does not fit the request's stage is a
         409 with `code: wrong-stage` and the current `stage`. Admin only. The audit log records the action, never the text.
       requestBody:
         required: true
@@ -3692,10 +3707,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [action, id]
+              required: [action]
+              description: '`id` is required for every action but `release`.'
               properties:
-                action: { type: string, enum: [accept, rework, reply, cancel] }
+                action: { type: string, enum: [accept, rework, reply, cancel, urgent, release] }
                 id: { type: string, pattern: '^fa-\d{10,16}-[0-9a-f]{6}$' }
+                urgent: { type: boolean, description: For `urgent`. }
+                force: { type: boolean, description: For `release`, when the last release looks stuck. }
                 note: { type: string, maxLength: 1000 }
                 choice: { type: string, maxLength: 80 }
                 text: { type: string, maxLength: 1000 }
@@ -3709,7 +3727,8 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
-                  stage: { type: string, nullable: true, description: The stage the request is in now. }
+                  stage: { type: string, nullable: true, description: The stage the request is in now (null for `release`). }
+                  count: { type: integer, description: For `release`, how many requests went out. }
         '400': { description: 'Unknown action, bad id, a missing reason or answer, or an answer that is not one of the options.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Not an admin., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6513,7 +6532,9 @@ components:
         id: { type: string, example: fa-1800000000000-a1b2c3 }
         title: { type: string }
         kind: { type: string, enum: [bug, idea] }
-        stage: { type: string, enum: [queued, running, waiting, shipping, review, closed, failed, cancelled, paused] }
+        stage: { type: string, enum: [queued, running, waiting, staged, shipping, review, closed, failed, cancelled, paused] }
+        urgent: { type: boolean, description: 'True: goes live as soon as it is done. False: done work waits in the batch (`staged`) until the owner releases it.' }
+        releasing: { type: boolean, description: Only on a `staged` request; true while the batch it is in is going live. }
         progress: { type: integer, minimum: 0, maximum: 100 }
         summary: { type: string, description: What was done, in a sentence; present when the request is done or failed. }
         ask: { type: string, description: What the agent asks; only while `waiting`. }

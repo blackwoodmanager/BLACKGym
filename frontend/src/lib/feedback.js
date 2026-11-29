@@ -23,7 +23,13 @@ const COPY = {
     secAttention: 'Needs you', secProgress: 'In progress', secClosed: 'Closed',
     accept: 'Accept', rework: 'Send back', reworkWhy: 'What still needs fixing?', reworkSend: 'Send back with this', cancelReq: 'Cancel request', cancelAsk: 'Cancel this request?', cancelYes: 'Cancel it', keep: 'Keep it',
     replyHint: 'Or write your own answer', replySend: 'Reply', board: 'Open on the board', changed: 'This request moved on meanwhile. The list is updated.', actFail: 'That did not go through. Try again.',
-    accepted: 'Accepted. Closed.', sentBack: 'Sent back. It is in the queue again.', answered: 'Answered.', cancelled: 'Cancelled.', whatDone: 'What was done', checkHint: 'Check it, then accept or send it back.', placesOf: 'Places'
+    accepted: 'Accepted. Closed.', sentBack: 'Sent back. It is in the queue again.', answered: 'Answered.', cancelled: 'Cancelled.', whatDone: 'What was done', checkHint: 'Check it, then accept or send it back.', placesOf: 'Places',
+    urgent: 'Urgent', urgentOn: 'Goes live as soon as it is done.', urgentOff: 'Waits in the batch and goes live with the others when you release it.',
+    stageStaged: 'In the batch', secBatch: 'Batch', batchHint: 'Done, but not live yet: the app is not rebuilt for every small change. Urgent ones go live at once.',
+    batchEmpty: 'The batch is empty. A request that is not urgent lands here when it is done.', release: 'Release the batch', releasing: 'Going live…',
+    releaseLive: 'The batch is going live. Its requests move to "Ready, please check" by themselves.', releaseStuck: 'Stuck? Release again',
+    released: 'Release started. The batch goes live in one build.', releaseFail: 'The last release did not go through. The fixes are still in the batch.',
+    toBatch: 'Move to the batch', makeUrgent: 'Make urgent', nowUrgent: 'Urgent now: it goes live as soon as it is done.', nowBatch: 'Moved to the batch.', inBatch: 'batch'
   },
   ru: {
     open: 'Сообщить о баге или идее', title: 'Баг или идея', bug: 'Баг', idea: 'Идея',
@@ -39,7 +45,13 @@ const COPY = {
     secAttention: 'Ждут вас', secProgress: 'В работе', secClosed: 'Закрытые',
     accept: 'Принять', rework: 'Вернуть', reworkWhy: 'Что ещё нужно поправить?', reworkSend: 'Вернуть с этим', cancelReq: 'Отменить заявку', cancelAsk: 'Отменить эту заявку?', cancelYes: 'Отменить', keep: 'Оставить',
     replyHint: 'Или напишите свой ответ', replySend: 'Ответить', board: 'Открыть на пульте', changed: 'Заявка за это время изменилась. Список обновлён.', actFail: 'Не получилось. Попробуйте ещё раз.',
-    accepted: 'Принято. Заявка закрыта.', sentBack: 'Возвращено. Заявка снова в очереди.', answered: 'Ответ отправлен.', cancelled: 'Заявка отменена.', whatDone: 'Что сделано', checkHint: 'Проверьте, потом примите или верните.', placesOf: 'Места'
+    accepted: 'Принято. Заявка закрыта.', sentBack: 'Возвращено. Заявка снова в очереди.', answered: 'Ответ отправлен.', cancelled: 'Заявка отменена.', whatDone: 'Что сделано', checkHint: 'Проверьте, потом примите или верните.', placesOf: 'Места',
+    urgent: 'Срочно', urgentOn: 'Выйдет в приложение сразу, как будет готово.', urgentOff: 'Подождёт в пачке и выйдет вместе с остальными, когда вы её выпустите.',
+    stageStaged: 'В пачке', secBatch: 'Пачка', batchHint: 'Готово, но ещё не в приложении: оно не пересобирается на каждую мелочь. Срочные выходят сразу.',
+    batchEmpty: 'Пачка пуста. Несрочная заявка попадёт сюда, когда будет готова.', release: 'Выпустить пачку', releasing: 'Выпускаю…',
+    releaseLive: 'Пачка выкладывается. Заявки сами перейдут в «Готово, проверьте».', releaseStuck: 'Застряло? Выпустить снова',
+    released: 'Выпуск запущен: пачка выйдет одной сборкой.', releaseFail: 'Прошлый выпуск не удался. Правки остались в пачке.',
+    toBatch: 'Перенести в пачку', makeUrgent: 'Сделать срочной', nowUrgent: 'Теперь срочная: выйдет сразу, как будет готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкой'
   },
   uk: {
     open: 'Повідомити про баг чи ідею', title: 'Баг або ідея', bug: 'Баг', idea: 'Ідея',
@@ -55,7 +67,13 @@ const COPY = {
     secAttention: 'Чекають на вас', secProgress: 'У роботі', secClosed: 'Закриті',
     accept: 'Прийняти', rework: 'Повернути', reworkWhy: 'Що ще треба виправити?', reworkSend: 'Повернути з цим', cancelReq: 'Скасувати заявку', cancelAsk: 'Скасувати цю заявку?', cancelYes: 'Скасувати', keep: 'Залишити',
     replyHint: 'Або напишіть свою відповідь', replySend: 'Відповісти', board: 'Відкрити на пульті', changed: 'Заявка за цей час змінилась. Список оновлено.', actFail: 'Не вийшло. Спробуйте ще раз.',
-    accepted: 'Прийнято. Заявку закрито.', sentBack: 'Повернуто. Заявка знову в черзі.', answered: 'Відповідь надіслано.', cancelled: 'Заявку скасовано.', whatDone: 'Що зроблено', checkHint: 'Перевірте, потім прийміть або поверніть.', placesOf: 'Місця'
+    accepted: 'Прийнято. Заявку закрито.', sentBack: 'Повернуто. Заявка знову в черзі.', answered: 'Відповідь надіслано.', cancelled: 'Заявку скасовано.', whatDone: 'Що зроблено', checkHint: 'Перевірте, потім прийміть або поверніть.', placesOf: 'Місця',
+    urgent: 'Терміново', urgentOn: 'Вийде в застосунок одразу, як буде готово.', urgentOff: 'Почекає в пачці й вийде разом з іншими, коли ви її випустите.',
+    stageStaged: 'У пачці', secBatch: 'Пачка', batchHint: 'Готово, але ще не в застосунку: він не перезбирається на кожну дрібницю. Термінові виходять одразу.',
+    batchEmpty: 'Пачка порожня. Нетермінова заявка потрапить сюди, коли буде готова.', release: 'Випустити пачку', releasing: 'Випускаю…',
+    releaseLive: 'Пачка викладається. Заявки самі перейдуть у «Готово, перевірте».', releaseStuck: 'Застрягло? Випустити знову',
+    released: 'Випуск запущено: пачка вийде однією збіркою.', releaseFail: 'Минулий випуск не вдався. Правки лишились у пачці.',
+    toBatch: 'Перенести в пачку', makeUrgent: 'Зробити терміновою', nowUrgent: 'Тепер термінова: вийде одразу, як буде готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкою'
   }
 }
 
@@ -102,10 +120,13 @@ export function feedbackReady(text, marks = []) {
 }
 
 /** Sends it. Resolves { link, duplicate }; rejects with an Error whose `kind` names the words to show. */
-export async function sendFeedback({ kind, text, requestId, context, marks = [] }, post = api) {
+/** Urgent unless chosen otherwise: a bug goes live at once, an idea waits in the batch. */
+export const urgentByDefault = kind => kind !== 'idea'
+
+export async function sendFeedback({ kind, text, requestId, context, marks = [], urgent }, post = api) {
   let r
   try {
-    r = await post('/api/feedback', { method: 'POST', body: JSON.stringify({ kind, text: String(text ?? '').trim(), requestId, context, ...(marks.length ? { marks: marks.map(wireMark) } : {}) }) })
+    r = await post('/api/feedback', { method: 'POST', body: JSON.stringify({ kind, text: String(text ?? '').trim(), requestId, context, ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(marks.length ? { marks: marks.map(wireMark) } : {}) }) })
   } catch (e) {
     // api() carries the server's body on the error (`data`), and no `status` when nothing answered.
     const code = e?.data?.code
@@ -190,6 +211,7 @@ export const isHuge = (box, win = window) => box.width * box.height > win.innerW
 /** Where a request sits on the screen: needs the owner, is being worked, or is over. */
 export const SECTIONS = [
   { id: 'attention', stages: ['waiting', 'review'] },
+  { id: 'batch', stages: ['staged'] },
   { id: 'progress', stages: ['queued', 'running', 'shipping', 'paused'] },
   { id: 'closed', stages: ['closed', 'failed', 'cancelled'] }
 ]
@@ -202,11 +224,16 @@ export function groupItems(items) {
 }
 
 export const listFeedback = (get = api) => get('/api/feedback').then(r => (Array.isArray(r?.items) ? r.items : []))
+/** The list and the last batch release ({ live, status, startedAt, count, link } or null). */
+export const listFixes = (get = api) => get('/api/feedback').then(r => ({ items: Array.isArray(r?.items) ? r.items : [], release: r?.release && typeof r.release === 'object' ? r.release : null }))
 
-/** accept | rework | reply | cancel on one request; rejects with `kind`: 'stage' (it moved on), 'busy', 'offline' or 'fail'. */
-export async function actFeedback({ id, action, note, choice, text }, post = api) {
+/**
+ * accept | rework | reply | cancel | urgent on one request, or release (no id) for the batch;
+ * rejects with `kind`: 'stage' (it moved on), 'busy', 'offline' or 'fail'.
+ */
+export async function actFeedback({ id, action, note, choice, text, urgent, force }, post = api) {
   try {
-    const r = await post('/api/feedback/act', { method: 'POST', body: JSON.stringify({ id, action, ...(note ? { note } : {}), ...(choice ? { choice } : {}), ...(text ? { text } : {}) }) })
+    const r = await post('/api/feedback/act', { method: 'POST', body: JSON.stringify({ ...(id ? { id } : {}), action, ...(note ? { note } : {}), ...(choice ? { choice } : {}), ...(text ? { text } : {}), ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(force ? { force: true } : {}) }) })
     return { stage: typeof r?.stage === 'string' ? r.stage : null }
   } catch (e) {
     const err = new Error(e?.message || 'failed')

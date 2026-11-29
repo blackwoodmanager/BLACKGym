@@ -1,0 +1,47 @@
+name: Sync next with main
+
+# BlackGym only. The `next` branch collects the bug button's requests that are not urgent until the
+# owner releases them as one batch (orchestrator, lib/app-feedback.js). After every push to main,
+# main is merged into next, so the batch is always built on top of what is live and a conflict
+# shows at once. Vercel does not build next (vercel/vercel.json).
+# A conflict is not solved here: the job fails, and the agent doing the next batched fix or the
+# release merges origin/main itself and resolves it there.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-next
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'blackwoodmanager/blackgym' || github.repository == 'blackwoodmanager/BLACKGym'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge main into next
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git ls-remote --exit-code --heads origin next >/dev/null; then
+            git push origin "origin/main:refs/heads/next"
+            exit 0
+          fi
+          git fetch origin next
+          git checkout -B next origin/next
+          if git merge-base --is-ancestor origin/main HEAD; then exit 0; fi
+          if ! git merge --no-edit origin/main -m "Merge main into next"; then
+            git merge --abort || true
+            echo "::error::main -> next conflict; the next batched fix or release resolves it (git merge origin/main)."
+            exit 1
+          fi
+          git push origin next

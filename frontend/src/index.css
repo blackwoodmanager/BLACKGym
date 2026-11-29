@@ -3046,6 +3046,12 @@ body.resting #totop{bottom:calc(172px + var(--sab))}
 .fx-links{display:flex;flex-wrap:wrap;gap:6px 14px}
 .fx-foot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;font-size:var(--fs-footnote)}
 .fx-cancel{color:var(--red);font:inherit;font-size:var(--fs-footnote);padding:4px 0}
+.fx-urgent{color:var(--acc-ink);font:inherit;font-size:var(--fs-footnote);padding:4px 0}
+.fx-chip.st-staged{color:var(--acc-ink)}
+.fx-batch{display:grid;gap:8px;margin:0 0 10px;padding:12px 14px;border-radius:var(--r-card,14px);border:var(--hair) dashed var(--raised-line)}
+.fx-batch p{margin:0}
+.fx-live{color:var(--blue);font-size:var(--fs-subhead)}
+.fb-urgent{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:var(--fs-subhead)}
 /* While it shows, the page ends a button's height further up, so the last row's controls scroll
    out from under it rather than sitting beneath it. */
 body.totop-on #app{padding-bottom:calc(144px + var(--sab))}
