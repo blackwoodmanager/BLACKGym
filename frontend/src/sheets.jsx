@@ -4026,10 +4026,11 @@ export function WorkoutRow({ w, onClick, tour, onRepeat, counters = false }) {
   const mediaN = workoutMediaCount(w)
   // Home or gym (lib/workout-kind.js), once both are in use: the row's icon takes the kind's
   // colour and the line under the name starts with the kind, icon and word.
+  // A session with no load at all (push-ups at home) says no "0 kg": its sets say it all.
   const kind = kindsOn(st) ? kindOf(w, st) : null
   const icon = <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19, ...(kind ? { '--kind': kindColor(st, kind) } : {}) }}><Icon name={glyph} /></span>
   const text = <><div className="tt">{w.name}</div>
-    <div className="ss">{kind && <><KindTag kind={kind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), ...(counters ? [] : [fmtVol(sessionVolume(w, st), st.unit)])].join(' · ')}</div></>
+    <div className="ss">{kind && <><KindTag kind={kind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), ...(counters || (kind && !(sessionVolume(w, st) > 0)) ? [] : [fmtVol(sessionVolume(w, st), st.unit)])].join(' · ')}</div></>
   const tail = <>
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
     {!counters && w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}

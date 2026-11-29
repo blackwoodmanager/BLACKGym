@@ -4782,7 +4782,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .hm-c[data-kind].two{background:linear-gradient(135deg,var(--kind) 0 50%,var(--kind-2) 50% 100%)}
 .swatch.tint{background:var(--tint)}
 .tint-row{display:flex;gap:12px;flex-wrap:wrap;padding:4px 0}
-.whdr-kind{margin-inline-start:8px;box-shadow:inset 0 -2px 0 var(--kind)}
+.whdr-kind{margin-inline-start:8px;box-shadow:inset 0 -2px 0 var(--kind);color:var(--label-2);text-decoration:none}
 .whdr-kind .icn,.whdr-kind svg{color:var(--kind)}
 .kind-stat{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:var(--hair) solid var(--sep)}
 .kind-stat:first-child{border-top:0}
