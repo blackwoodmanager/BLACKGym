@@ -947,6 +947,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       <div className="row" style={{ gap: 2, flex: 'none' }}>
         {entry.note && <button className="iconbtn" aria-label={inEx(t('Note'))} title={t('Note')} style={{ color: 'var(--acc-ink)' }}
           onClick={() => exerciseNoteSheet(entryIdx)}><Icon name="note" /></button>}
+        {/* Taking an exercise out of today's workout, in plain view (it was only in the ⋯ menu). It asks first. */}
+        {onRemoveExercise && <button className="iconbtn iconbtn-danger" aria-label={inEx(t('Remove exercise'))} title={t('Remove exercise')}
+          disabled={busy} onClick={onRemoveExercise}><Icon name="trash" /></button>}
         <button className="iconbtn" aria-label={inEx(t('More'))} title={t('More')} onClick={openMore}><Icon name="more" /></button>
       </div>
     </div>
@@ -1657,7 +1660,9 @@ function ActiveWorkout() {
   // `member`: the exercise ⋯ menu's move, which reorders a superset member inside its superset
   // (lib/active-workout-order.js moveActiveWorkoutEntry). The buttons below the exercise move the
   // whole unit. Both return the same index permutation, so everything below remaps the same way.
-  const moveUnitAt = (at, direction, member = false) => {
+  // `keepCur`: the chip row's drag moves any unit, not the one you are on, so the marker stays on
+  // the exercise it was on (active-workout-order.js).
+  const moveUnitAt = (at, direction, member = false, keepCur = false) => {
     const ui = useUI.getState()
     const active = useStore.getState().S.active
     const canMove = member ? canMoveActiveWorkoutEntry : canMoveActiveWorkoutUnit
@@ -1667,8 +1672,10 @@ function ActiveWorkout() {
     ui.stopWork()
     focusPointerEpoch.current++
     update(s => {
-      const moved = (member ? moveActiveWorkoutEntry : moveActiveWorkoutUnit)(s.active, at, direction)
+      const moved = member ? moveActiveWorkoutEntry(s.active, at, direction) : moveActiveWorkoutUnit(s.active, at, direction, { keepCur })
       if (!moved) return
+      // The list view's "which one is on screen" is an index too; it goes where its exercise went.
+      if (keepCur) setVisibleExercise(v => { const to = moved.indices.indexOf(v); return to < 0 ? v : to })
       // The marker follows its unit: the superset card's scroll must not read that as a move.
       lastCur.current = s.active.cur
       progressHighWater.current = moved.indices.map(index => progressHighWater.current[index])
@@ -1681,6 +1688,8 @@ function ActiveWorkout() {
   }
 
   const moveCurrentUnit = direction => moveUnitAt(cur, direction)
+  // A chip dragged along the row at the top: that unit moves one place, the marker stays put.
+  const moveChip = (chip, direction) => moveUnitAt(chip.unit[0], direction, false, true)
 
   // "Don't count for progression" from an exercise's ⋯ menu (Discord, asierlama: an injury day).
   // It stamps the entry's `noProg`, the flag a deload routine freezes onto its entries: the saved
@@ -2588,7 +2597,7 @@ function ActiveWorkout() {
   // spare on a phone (a second line under the name). With the chips off it sits in the header.
   const sessionMap = wc.muscleMap ? <SessionMapButton entries={A.entries} body={S.body} /> : null
   const chipRow = wc.exerciseChips && A.entries.length > 0
-    ? <div className="wchips-row"><WorkoutChips entries={A.entries} cur={listMode ? visibleExercise : cur} onPick={pickChip} />{sessionMap}</div>
+    ? <div className="wchips-row"><WorkoutChips entries={A.entries} cur={listMode ? visibleExercise : cur} onPick={pickChip} onMove={moveChip} />{sessionMap}</div>
     : null
 
   // Hardware keys (issue #133, lib/workout-keys.js): Space or Enter ticks the next set, ← and →

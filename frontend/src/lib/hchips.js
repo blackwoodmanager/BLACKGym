@@ -36,6 +36,7 @@ export function installChipDrag(root = doc()) {
 
   const onMove = e => {
     if (!strip) return
+    if (strip.dataset.reordering != null) return   // a chip is being held for a re-order, not the row pulled
     const dx = e.clientX - startX
     if (!dragging) {
       if (Math.abs(dx) < DRAG_SLOP) return

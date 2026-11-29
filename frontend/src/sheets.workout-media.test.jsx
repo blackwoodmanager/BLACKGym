@@ -260,4 +260,19 @@ describe('a workout\'s photos and videos', () => {
     expect(row.querySelector('.wrow-media').textContent).toBe('2')
     expect(row.querySelector('.wrow-media').getAttribute('aria-label')).toBe('2 photos or videos')
   })
+
+  it('the history row has a repeat button that repeats without opening the workout', () => {
+    const onClick = vi.fn(), onRepeat = vi.fn()
+    const w = workout()
+    const row = render(<WorkoutRow w={w} onClick={onClick} onRepeat={onRepeat} />)
+    const btn = row.querySelector('button.wrow-repeat')
+    expect(btn.getAttribute('aria-label')).toBe('Push: Repeat today')
+    act(() => btn.click())
+    expect(onRepeat).toHaveBeenCalledWith(w)
+    expect(onClick).not.toHaveBeenCalled()
+    act(() => row.querySelector('button.tap-main').click())
+    expect(onClick).toHaveBeenCalledTimes(1)
+    // without onRepeat the row is as it was: no button
+    expect(render(<WorkoutRow w={w} onClick={onClick} />).querySelector('.wrow-repeat')).toBeNull()
+  })
 })

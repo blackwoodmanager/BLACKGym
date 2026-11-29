@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { repeatSessionEntries } from './session-repeat.js'
+import { repeatSessionEntries, exactRows } from './session-repeat.js'
 import { makeSideSet, toggleSide, isWarmupRow, isSideSet } from './workout-model.js'
 
 const row = (patch = {}) => ({ w: 40, r: 8, done: true, ...patch })
@@ -109,5 +109,44 @@ describe('repeatSessionEntries (#58)', () => {
     const { entries } = repeatSessionEntries(state({ workouts: [w] }), w, { exists })
     expect(entries[0].target.sets).toBe(2)
     expect(entries[0].sets.map(s => s.side)).toEqual(['L', 'R', 'L', 'R'])
+  })
+
+  // A repeat is the day itself: a lunge logged 10 × 20, 16 × 16, 20 × 15, 24 × 13 came back as
+  // 5 × 16 (warm-up), 16 × 16, 20 × 15, 24 × 13 when the rows were rebuilt.
+  it('copies the logged rows as they were: same weights, same reps, same order, no new warm-up', () => {
+    const lunge = entry('lunge', { reps: 20, weight: 10, sets: 4 }, [row({ w: 10, r: 20 }), row({ w: 16, r: 16 }), row({ w: 20, r: 15 }), row({ w: 24, r: 13 })])
+    const press = entry('press', { reps: 8, weight: 64, warmup: 'auto' }, [row({ w: 75, r: 21 }), row({ w: 150, r: 21 }), row({ w: 175, r: 18 }), row({ w: 200, r: 15 }), row({ w: 200, r: 15 })])
+    const w = { name: 'Legs', entries: [press, lunge] }
+    const { entries } = repeatSessionEntries(state({ warmupAuto: 'all' }), w, { exists })
+    expect(entries[0].sets.map(s => [s.w, s.r])).toEqual([[75, 21], [150, 21], [175, 18], [200, 15], [200, 15]])
+    expect(entries[1].sets.map(s => [s.w, s.r])).toEqual([[10, 20], [16, 16], [20, 15], [24, 13]])
+    expect(entries.flatMap(e => e.sets).some(isWarmupRow)).toBe(false)
+  })
+
+  it('keeps a warm-up row a warm-up, with its weight, and a heavy first set a work set', () => {
+    const w = { name: 'Press', entries: [entry('press', { reps: 8, weight: 64 }, [row({ w: 40, r: 12, phase: 'warmup', warmup: true, wp: 63 }), row({ w: 64, r: 8 }), row({ w: 59, r: 12 }), row({ w: 59, r: 12 })])] }
+    const { entries } = repeatSessionEntries(state(), w, { exists })
+    expect(entries[0].sets.map(s => [s.w, s.r, isWarmupRow(s)])).toEqual([[40, 12, true], [64, 8, false], [59, 12, false], [59, 12, false]])
+  })
+
+  it('leaves off what only a finished row has (its time, id, edit and failure marks) and clears every done flag', () => {
+    const logged = { w: 50, r: 10, done: true, sid: 'abc', at: 1795000000000, edited: true, failure: true }
+    const sided = { ...toggleSide(toggleSide(makeSideSet({ w: 20, r: 16 }), 'L'), 'R'), at: 1795000000001, sid: 'zzz' }
+    const w = { name: 'X', entries: [entry('a', { reps: 10 }, [logged]), entry('lunge', { reps: 16, side: true }, [sided])] }
+    const before = structuredClone(w)
+    const { entries } = repeatSessionEntries(state(), w, { exists })
+    expect(entries[0].sets[0]).toEqual({ w: 50, r: 10, done: false })
+    const row0 = entries[1].sets[0]
+    expect(row0.sides.L.done).toBe(false)
+    expect(row0.sides.R.done).toBe(false)
+    expect(row0.at).toBeUndefined()
+    expect(row0.sid).toBeUndefined()
+    expect(w).toEqual(before)
+  })
+
+  it('exactRows copies only what was done, and nothing from a source with nothing done', () => {
+    expect(exactRows({ sets: [row({ w: 20 }), row({ w: 30, done: false }), row({ w: 40 })] }).map(r => r.w)).toEqual([20, 40])
+    expect(exactRows({ sets: [row({ done: false })] })).toEqual([])
+    expect(exactRows(null)).toEqual([])
   })
 })
