@@ -12,12 +12,17 @@ import { recoverySessionsOf } from '../lib/recovery-sessions.js'
 import { recoverySheet, RecoveryRow } from '../components/RecoverySheet.jsx'
 import { activitiesOf } from '../lib/activities.js'
 import { ActivityRow } from '../components/ActivitySheet.jsx'
+import { kindsOn, kindOf, SCOPE_ALL } from '../lib/workout-kind.js'
+import { KindSwitch } from '../components/KindTag.jsx'
 
 // Newest first: every workout, and in between them the days off you left a note on (#261) and the
 // recovery sessions (sauna, ice bath, lib/recovery-sessions.js). A note on a day that has a workout
 // too stays in the day sheet; the workout speaks for that day. A recovery session is always its own row,
 // and so is an activity (a run, a match: lib/activities.js).
-export function historyRows(S) {
+// `kind` (lib/workout-kind.js): only the workouts of that kind, and then nothing else in between
+// them; SCOPE_ALL or nothing lists everything, home and gym together.
+export function historyRows(S, kind) {
+  if (kind && kind !== SCOPE_ALL) return (S.workouts || []).filter(w => kindOf(w, S) === kind).map(w => ({ d: w.d, w })).reverse()
   const trained = new Set((S.workouts || []).map(w => w?.d))
   const notes = Object.keys(S.dayNotes || {}).filter(d => !trained.has(d)).map(d => ({ d, note: dayNoteOf(S, d) })).filter(x => x.note)
   const rows = [...(S.workouts || []).map(w => ({ d: w.d, w })), ...notes, ...recoverySessionsOf(S).map(r => ({ d: r.d, rec: r })), ...activitiesOf(S).map(a => ({ d: a.d, act: a }))]
@@ -31,11 +36,18 @@ export function historyRows(S) {
 // swipe) renders the same rows and the page lands where it was scrolled to.
 export const HISTORY_PAGE = 60
 let grownTo = HISTORY_PAGE
+// The filter picked last, for the session, like how far the list had grown.
+let pickedKind = SCOPE_ALL
 
 export default function History() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
-  const rows = historyRows(S)
+  // All, Gym or Home (lib/workout-kind.js): shown once both kinds are in use.
+  const kinds = kindsOn(S)
+  const [kind, setKindRaw] = useState(() => (kinds ? pickedKind : SCOPE_ALL))
+  const setKind = k => { pickedKind = k; setKindRaw(k) }
+  const rows = historyRows(S, kinds ? kind : SCOPE_ALL)
+  const filtered = kinds && kind !== SCOPE_ALL
   const [shown, setShown] = useState(() => Math.max(HISTORY_PAGE, grownTo))
   const end = useRef(null)
   const more = rows.length > shown
@@ -51,12 +63,13 @@ export default function History() {
   }, [more, shown])
   return <>
     <div className="hdr"><button className="iconbtn" data-back="/stats" data-tour="history-back" onClick={() => nav('/stats')} aria-label={t('Stats')}><Icon name="chevronLeft" /></button>
-      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('History')}</h1><div className="sub">{tn('{0} workout', '{0} workouts', S.workouts.length)}</div></div>
+      <div style={{ flex: 1, marginInlineStart: 12 }}><h1>{t('History')}</h1><div className="sub">{tn('{0} workout', '{0} workouts', filtered ? rows.length : S.workouts.length)}</div></div>
       {/* A sauna, an ice bath (components/RecoverySheet.jsx): logged from here, listed below with the workouts. */}
       {rows.length > 0 && <button className="iconbtn" onClick={() => recoverySheet()} aria-label={t('Log recovery')} title={t('Log recovery')} style={{ marginInlineEnd: 8 }}><Icon name="sparkles" /></button>}
       {S.workouts.length > 0 && <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>}</div>
-    {rows.length > 0 && <Button icon="plus" data-tour="history-add" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>}
-    {rows.length ? <><div className="list">{(more ? rows.slice(0, shown) : rows).map((r, i) => r.w
+    {(rows.length > 0 || filtered) && <Button icon="plus" data-tour="history-add" onClick={logPastWorkoutSheet} style={{ marginBottom: 12 }}>{t('Log a past workout')}</Button>}
+    {kinds && <KindSwitch all="first" value={kind} onChange={setKind} of={t('History')} />}
+    {filtered && !rows.length ? <div className="empty small" data-history-none>{t('No workouts of this kind yet.')}</div> : rows.length ? <><div className="list">{(more ? rows.slice(0, shown) : rows).map((r, i) => r.w
       ? <WorkoutRow key={r.w.id} w={r.w} tour={i === 0 ? 'history-row' : undefined} onClick={() => workoutDetailSheet(r.w)} onRepeat={w => repeatWorkout(w)} />
       : r.rec ? <RecoveryRow key={'rec-' + r.rec.id} r={r.rec} />
       : r.act ? <ActivityRow key={'act-' + r.act.id} a={r.act} />

@@ -47,6 +47,8 @@
   --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
   --yellow:#ffd60a; --teal:#40c8e0; --indigo:#5e5ce6; --pink:#ff375f;
   --purple:#bf5af2; --mint:#63e6e2; --brown:#ac8e68; --grey:#8e8e93;
+  /* home and gym workouts (lib/workout-kind.js): the gym is the accent, home starts from blue */
+  --kind-gym:var(--acc); --kind-home:var(--blue);
 
   /* accent (per-account, synced) */
   --acc:  var(--green);
@@ -136,6 +138,8 @@
   --blue:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500;
   --yellow:#ffcc00; --teal:#30b0c7; --indigo:#5856d6; --pink:#ff2d55;
   --purple:#af52de; --mint:#00c7be; --brown:#a2845e; --grey:#8e8e93;
+  /* home and gym workouts (lib/workout-kind.js): the gym is the accent, home starts from blue */
+  --kind-gym:var(--acc); --kind-home:var(--blue);
   --acc-2:#248a3d;
   --on-acc:#ffffff;
 }
@@ -202,6 +206,8 @@ input,textarea,[contenteditable]{caret-color:var(--acc-ink)}
     --blue:#5cb8ff; --green:#4ad968; --red:#ff6165; --orange:#ffa056;
     --yellow:#fedf43; --teal:#3bddec; --indigo:#a7aaff; --pink:#ff8ac4;
     --purple:#ea8dff; --mint:#54dfcb; --brown:#dba679; --grey:#aeaeb2;
+    /* home and gym workouts (lib/workout-kind.js): the gym is the accent, home starts from blue */
+    --kind-gym:var(--acc); --kind-home:var(--blue);
     --label-2:rgba(235,235,245,.78); --label-3:rgba(235,235,245,.55); --label-4:rgba(235,235,245,.36);
     --label-dim:rgba(235,235,245,.66);
     --sep:rgba(84,84,88,.95); --sep-op:rgba(84,84,88,.8);
@@ -211,6 +217,8 @@ input,textarea,[contenteditable]{caret-color:var(--acc-ink)}
     --blue:#1e6ef4; --green:#008932; --red:#e9152d; --orange:#c55300;
     --yellow:#a16a00; --teal:#008198; --indigo:#564ade; --pink:#e7124d;
     --purple:#b02fc2; --mint:#008575; --brown:#956d51; --grey:#6c6c70;
+    /* home and gym workouts (lib/workout-kind.js): the gym is the accent, home starts from blue */
+    --kind-gym:var(--acc); --kind-home:var(--blue);
     --label-2:rgba(60,60,67,.82); --label-3:rgba(60,60,67,.6); --label-4:rgba(60,60,67,.4);
     --label-dim:var(--label-2);
     --sep:rgba(60,60,67,.6); --sep-op:rgba(60,60,67,.5);
@@ -4747,3 +4755,35 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 
 /* Add set / Warm-up / Remove: 44px tall, the leading glyph on the card's content edge; wrapped siblings share the same edge */
 .wk-add{min-height:44px;margin-inline-start:-14px}
+
+/* ---------- home and gym workouts (lib/workout-kind.js, components/KindTag.jsx) ----------
+   A kind is always its colour, its icon and its word together. The colour is only ever on the
+   icon, a dot or a fill behind text in the text's own colour, so the words keep their contrast. */
+.kind-tag{display:inline-flex;align-items:center;gap:4px;vertical-align:baseline;white-space:nowrap}
+.kind-tag .icn{color:var(--kind,var(--acc));font-size:1.05em}
+.kind-dot{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:var(--surface-2);background:color-mix(in srgb,var(--kind,var(--acc)) 18%,transparent);font-size:13px;flex:none}
+.kind-dot .icn{color:var(--kind,var(--acc))}
+.kind-legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:var(--fs-footnote);color:var(--label-2);margin-top:8px}
+.lrow-i.kind-i{background:var(--surface-2);background:color-mix(in srgb,var(--kind) 16%,transparent)}
+.lrow-i.kind-i .icn{color:var(--kind)}
+.kind-switch{margin-bottom:12px}
+.cal-kinds{display:inline-flex;gap:3px;align-items:center;justify-content:center}
+.cal-d[data-kinds].has{background:var(--surface-2);background:color-mix(in srgb,var(--kind) 16%,transparent);color:var(--label)}
+.cal-legend .cal-legend-k{font-size:1em;margin-inline-end:3px;color:var(--label-2)}
+.kind-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:0;font:inherit;font-size:var(--fs-footnote);
+  background:var(--surface-2);background:color-mix(in srgb,var(--kind,var(--acc)) 16%,transparent);color:var(--label)}
+.kind-chip .icn{color:var(--kind,var(--acc))}
+.kind-review .lrow-s{white-space:normal}
+.hm-c[data-kind]{background:var(--kind)}
+.hm-c[data-kind].l1{background:var(--kind);background:color-mix(in srgb,var(--kind) 30%,var(--surface-2))}
+.hm-c[data-kind].l2{background:var(--kind);background:color-mix(in srgb,var(--kind) 55%,var(--surface-2))}
+.hm-c[data-kind].l3{background:var(--kind);background:color-mix(in srgb,var(--kind) 78%,var(--surface-2))}
+.hm-c[data-kind].two{background:linear-gradient(135deg,var(--kind) 0 50%,var(--kind-2) 50% 100%)}
+.swatch.tint{background:var(--tint)}
+.tint-row{display:flex;gap:12px;flex-wrap:wrap;padding:4px 0}
+.whdr-kind{margin-inline-start:8px;box-shadow:inset 0 -2px 0 var(--kind)}
+.whdr-kind .icn,.whdr-kind svg{color:var(--kind)}
+.kind-stat{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:var(--hair) solid var(--sep)}
+.kind-stat:first-child{border-top:0}
+.kind-stat b{font-variant-numeric:tabular-nums}

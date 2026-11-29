@@ -7,6 +7,7 @@ import { beatsWeight, betterWeight } from './exercises.js'
 import { is1RMRecord } from './onerm.js'
 import { entryDbLoad } from './dumbbells.js'
 import { cleanBrand } from './gym-split.js'
+import { cleanKind } from './workout-kind.js'
 
 // planSec is live-session bookkeeping: a hold displaced before it finished puts its plan aside so
 // the row still knows what it is asking for (Workout.startTimed). A finished session keeps only
@@ -189,5 +190,8 @@ export function buildCompletedWorkout(active, { end = Date.now(), prs = [], snap
     // The gym it was done at (#808, lib/gym-inventory.js): { id, name }, so editing it later loads
     // that gym's plates and the history can say where. Only when there are gyms.
     ...(active.gym && typeof active.gym === 'object' && active.gym.id != null ? { gym: { id: active.gym.id, name: String(active.gym.name || '') } } : {}),
+    // Home or gym (lib/workout-kind.js): the kind the session ran as, kept with the workout so a
+    // place renamed or removed later does not rewrite the history. Only when the session says.
+    ...(cleanKind(active.kind) ? { kind: cleanKind(active.kind) } : {}),
   }
 }
