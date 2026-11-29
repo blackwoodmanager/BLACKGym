@@ -3,11 +3,11 @@ import { useUI } from '../store/useUI.js'
 import { useLang } from '../lib/i18n.js'
 import { closeThenNav } from '../lib/nav.js'
 import { useSheetKeyboard } from '../lib/use-sheet-keyboard.js'
-import { FEEDBACK_MAX, currentContext, feedbackCopy, feedbackReady, newRequestId, sendFeedback, attentionCount } from '../lib/feedback.js'
+import { FEEDBACK_MAX, currentContext, feedbackCopy, feedbackReady, newRequestId, sendFeedback, attentionCount, urgentByDefault } from '../lib/feedback.js'
 import { MAX_MARKS, getDraft, removeMark, resetDraft, setDraft, startMarkup, useDraft } from '../lib/feedback-draft.js'
 import { refreshFixes, useFixes } from '../lib/feedback-fixes.js'
 import Icon from './Icon.jsx'
-import { Button, Segmented } from './ui.jsx'
+import { Button, Segmented, Switch } from './ui.jsx'
 
 // The bug button's sheet: what went wrong (or what to add), the places marked on the screen, and the
 // way to "My fixes". The draft lives in lib/feedback-draft.js, so closing the sheet, going off to
@@ -29,6 +29,7 @@ function FeedbackSheet({ route, close }) {
   useEffect(() => { refreshFixes() }, [])
 
   const { kind, text, marks } = draft
+  const urgent = typeof draft.urgent === 'boolean' ? draft.urgent : urgentByDefault(kind)
   const ready = feedbackReady(text, marks)
   const waiting = attentionCount(fixes.items)
 
@@ -37,7 +38,7 @@ function FeedbackSheet({ route, close }) {
     if (!getDraft().requestId) setDraft({ requestId: newRequestId() })
     setBusy(true); setError(null)
     try {
-      const r = await sendFeedback({ kind, text, marks, requestId: getDraft().requestId, context: currentContext(route) })
+      const r = await sendFeedback({ kind, text, marks, urgent, requestId: getDraft().requestId, context: currentContext(route) })
       resetDraft()
       refreshFixes()
       // The sheet says it itself; a toast is only for a sheet closed while the request was out.
@@ -70,6 +71,10 @@ function FeedbackSheet({ route, close }) {
     <h3>{c.title}</h3>
     <Segmented value={kind} onChange={k => setDraft({ kind: k })}
       options={[{ value: 'bug', icon: 'bug', label: c.bug }, { value: 'idea', icon: 'sparkles', label: c.idea }]} />
+    <div className="fb-urgent">
+      <span className="grow"><b id="fb-urgent-t">{c.urgent}</b><span className="fb-what" id="fb-urgent-d"> {urgent ? c.urgentOn : c.urgentOff}</span></span>
+      <Switch checked={urgent} onChange={v => setDraft({ urgent: v })} aria-labelledby="fb-urgent-t" aria-describedby="fb-urgent-d" />
+    </div>
     <div style={{ height: 12 }} />
     <textarea ref={taRef} className="input" rows={marks.length ? 3 : 5} maxLength={FEEDBACK_MAX} value={text}
       placeholder={kind === 'bug' ? c.bugHint : c.ideaHint} aria-label={c.title}

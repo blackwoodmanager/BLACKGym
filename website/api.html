@@ -6360,6 +6360,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">urgent</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">True: the fix goes live as soon as it is done. False: it waits in the batch and goes live with the others when the owner releases it. Left out, the orchestrator decides: a bug is urgent, an idea is not.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">text</span>
     <span class="p-type">string <span class="p-hint">(&le; 4000 chars)</span></span>
     <span class="p-desc">What went wrong, or what to change.</span>
@@ -6501,7 +6506,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">The bug-button requests and where each one stands</span>
   </summary>
   <div class="ep-body">
-<p>&quot;My fixes&quot;: the orchestrator's requests from this app, newest first (up to 60), cut down to what the screen draws. <code>stage</code> says where one is: <code>queued</code>, <code>running</code>, <code>waiting</code> (the agent asked something: <code>ask</code> and <code>askOptions</code>), <code>shipping</code> (merged, the site is updating), <code>review</code> (done, waiting for the owner to check it), <code>closed</code> (accepted), <code>failed</code>, <code>cancelled</code>, <code>paused</code>. Admin only; 503 with <code>code: feedback-off</code> while the bug button is not set up.</p>
+<p>&quot;My fixes&quot;: the orchestrator's requests from this app, newest first (up to 60), cut down to what the screen draws. <code>stage</code> says where one is: <code>queued</code>, <code>running</code>, <code>waiting</code> (the agent asked something: <code>ask</code> and <code>askOptions</code>), <code>staged</code> (done, waiting in the batch for a release), <code>shipping</code> (merged, the site is updating), <code>review</code> (done, waiting for the owner to check it), <code>closed</code> (accepted), <code>failed</code>, <code>cancelled</code>, <code>paused</code>. Admin only; 503 with <code>code: feedback-off</code> while the bug button is not set up.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 
 
@@ -6509,7 +6514,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">The requests.<span class="r-sig">{ ok: boolean, items: <a href="#schema-FeedbackItem">FeedbackItem</a>[] }</span></span>
+    <span class="p-desc">The requests.<span class="r-sig">{ ok: boolean, items: <a href="#schema-FeedbackItem">FeedbackItem</a>[], release: object }</span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -6536,22 +6541,32 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="m post">POST</span>
     <span class="ep-path"><code>/api/feedback/act</code><span class="ep-chip admin">admin</span></span>
     <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Accept, send back, answer or cancel one bug-button request</span>
+    <span class="ep-sum">Accept, send back, answer, cancel or re-prioritise one bug-button request, or release the batch</span>
   </summary>
   <div class="ep-body">
-<p>The owner's decision on one request, passed to the orchestrator. <code>accept</code> closes a request that is in <code>review</code>; <code>rework</code> sends it back with a reason (<code>note</code>, required); <code>reply</code> answers the agent while the request is <code>waiting</code> (<code>choice</code> is one of its <code>askOptions</code>, or <code>text</code>); <code>cancel</code> stops a request that is not done yet. Anything that does not fit the request's stage is a 409 with <code>code: wrong-stage</code> and the current <code>stage</code>. Admin only. The audit log records the action, never the text.</p>
+<p>The owner's decision on one request, passed to the orchestrator. <code>accept</code> closes a request that is in <code>review</code>; <code>rework</code> sends it back with a reason (<code>note</code>, required); <code>reply</code> answers the agent while the request is <code>waiting</code> (<code>choice</code> is one of its <code>askOptions</code>, or <code>text</code>); <code>cancel</code> stops a request that is not done yet; <code>urgent</code> (with <code>urgent: true|false</code>) switches a request that is still being worked between going live at once and waiting in the batch; <code>release</code> (no <code>id</code>; <code>force: true</code> when the last release looks stuck) sends every <code>staged</code> request live as one. Anything that does not fit the request's stage is a 409 with <code>code: wrong-stage</code> and the current <code>stage</code>. Admin only. The audit log records the action, never the text.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
   <div class="prow">
     <span class="p-name">action<em class="p-req" title="required">required</em></span>
-    <span class="p-type">&quot;accept&quot; | &quot;rework&quot; | &quot;reply&quot; | &quot;cancel&quot;</span>
+    <span class="p-type">&quot;accept&quot; | &quot;rework&quot; | &quot;reply&quot; | &quot;cancel&quot; | &quot;urgent&quot; | &quot;release&quot;</span>
     <span class="p-desc"></span>
   </div>
   <div class="prow">
-    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-name">id</span>
     <span class="p-type">string</span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">urgent</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">For <code>urgent</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">force</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">For <code>release</code></span>
   </div>
   <div class="prow">
     <span class="p-name">note</span>
@@ -6578,7 +6593,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">Done.<span class="r-sig">{ ok: boolean, stage: string }</span></span>
+    <span class="p-desc">Done.<span class="r-sig">{ ok: boolean, stage: string, count: integer }</span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">400</span>
@@ -8375,8 +8390,18 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow">
     <span class="p-name">stage</span>
-    <span class="p-type">&quot;queued&quot; | &quot;running&quot; | &quot;waiting&quot; | &quot;shipping&quot; | &quot;review&quot; | &quot;closed&quot; | &quot;failed&quot; | &quot;cancelled&quot; | &quot;paused&quot;</span>
+    <span class="p-type">&quot;queued&quot; | &quot;running&quot; | &quot;waiting&quot; | &quot;staged&quot; | &quot;shipping&quot; | &quot;review&quot; | &quot;closed&quot; | &quot;failed&quot; | &quot;cancelled&quot; | &quot;paused&quot;</span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">urgent</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">True: goes live as soon as it is done. False: done work waits in the batch (<code>staged</code>) until the owner releases it.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">releasing</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Only on a <code>staged</code> request; true while the batch it is in is going live.</span>
   </div>
   <div class="prow">
     <span class="p-name">progress</span>

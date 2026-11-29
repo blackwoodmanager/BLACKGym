@@ -13,12 +13,24 @@ What differs from openGym outside this folder:
 | `frontend/src/lib/app-icon.js`, `components/AppIconRow.jsx`, `views/Settings.jsx` | Settings → Look & Home → App icon is offered in a browser too when the deployment ships icons of its own. |
 | `frontend/src/components/BrandLogo.jsx`, `views/Login.jsx` | The sign-in screen shows the deployment's logo, and its own line under it when `brand.json` has a `tagline`. |
 | `frontend/src/store/useStore.js` | A new profile starts in the theme and the accent colour `brand.json` asks for (`defaults.theme`, `defaults.accent`). |
-| `api/feedback.js` (new), `api/server.js`, `api/Dockerfile`, `api/openapi.yaml`, `website/api.html` | The bug button's server half: `POST /api/feedback` (admins only) passes a request on to the orchestrator; `GET /api/feedback` lists the requests and `POST /api/feedback/act` carries the owner's decision on one. `/api/me` tells an admin `feedback: true` when it is set up. One route, one flag, one import. `website/api.html` is generated from `openapi.yaml`. |
+| `api/feedback.js` (new), `api/server.js`, `api/Dockerfile`, `api/openapi.yaml`, `website/api.html` | The bug button's server half: `POST /api/feedback` (admins only) passes a request on to the orchestrator; `GET /api/feedback` lists the requests and the last batch release, and `POST /api/feedback/act` carries the owner's decision on one, or releases the batch. `/api/me` tells an admin `feedback: true` when it is set up. One route, one flag, one import. `website/api.html` is generated from `openapi.yaml`. |
 | `frontend/src/components/FeedbackBug.jsx`, `FeedbackSheet.jsx`, `FeedbackMarkup.jsx`, `views/Fixes.jsx`, `lib/feedback.js`, `feedback-draft.js`, `feedback-fixes.js` (new), `App.jsx`, `components/Icon.jsx`, `index.css` | The bug button itself: a small tab on the screen's edge, its sheet, marking places on the screen, and the "My fixes" screen (`/fixes`) with each request's status and the owner's accept, send back, reply and cancel. `App.jsx` gets a lazy view, a route and two mounts, `Icon.jsx` the `bug` icon, `index.css` a few rules. |
 | `frontend/src/desktop/` (new), `lib/base-records.js`, `lib/desk-overview.js` (new), `App.jsx` | BlackGym on a computer, see below. Everything lives in the new folder and the two helpers; `App.jsx` imports it, picks the wide Overview for `/home`, adds a route and renders the sidebar. No rule in `index.css` is changed. |
 
 Without a deployment brand (openGym itself) the brand changes do nothing, and the bug button stays
 off on any server where `ORCH_FEEDBACK_URL` and `ORCH_FEEDBACK_TOKEN` are not both set.
+
+### Batches: fixes that are not urgent go live together
+
+The bug button's sheet has an "Urgent" switch (a bug starts urgent, an idea does not). An urgent
+fix goes live as before. One that is not urgent is merged into the `next` branch instead of
+`main`: Vercel does not build `next` (`vercel/vercel.json`, `git.deploymentEnabled`), so the app is
+not rebuilt for every small change. On "My fixes" such a request waits under "Batch" with what was
+done, and "Release the batch" queues one task in the orchestrator that merges `next` into `main`:
+one build for all of them, after which each request moves to "Ready, please check" by itself.
+While the agent still works on a request, it can be moved to the batch or made urgent.
+`.github/workflows/sync-next.yml` merges `main` into `next` after every push to `main`. The rules
+live in the orchestrator (`lib/app-feedback.js`); `api/feedback.js` only passes them through.
 
 ## BlackGym on a computer
 

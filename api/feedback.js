@@ -16,8 +16,8 @@ export const KINDS = ['bug', 'idea'];
 const CONTEXT = [['route', 120], ['version', 40], ['platform', 40], ['lang', 20], ['theme', 20], ['screen', 20], ['userAgent', 200]];
 
 export const MAX_MARKS = 10;
-export const STAGES = ['queued', 'running', 'waiting', 'shipping', 'review', 'closed', 'failed', 'cancelled', 'paused'];
-export const ACTIONS = ['accept', 'rework', 'reply', 'cancel'];
+export const STAGES = ['queued', 'running', 'waiting', 'staged', 'shipping', 'review', 'closed', 'failed', 'cancelled', 'paused'];
+export const ACTIONS = ['accept', 'rework', 'reply', 'cancel', 'urgent', 'release'];
 const ID = /^fa-\d{10,16}-[0-9a-f]{6}$/;
 
 export class FeedbackError extends Error {
@@ -47,13 +47,14 @@ export function parseFeedback(body) {
   const text = String(b.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
   const marks = parseMarks(b.marks);
   if (!text && !marks.some(m => m.note)) throw new FeedbackError(400, 'text or a marked place with a note required');
+  if (b.urgent !== undefined && typeof b.urgent !== 'boolean') throw new FeedbackError(400, 'urgent must be true or false');
   if (text.length > MAX_TEXT) throw new FeedbackError(400, `text is limited to ${MAX_TEXT} characters`);
   const requestId = b.requestId === undefined ? '' : String(b.requestId);
   if (requestId && !/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) throw new FeedbackError(400, 'bad requestId');
   const c = b.context && typeof b.context === 'object' && !Array.isArray(b.context) ? b.context : {};
   const context = {};
   for (const [k, max] of CONTEXT) { const v = line(c[k], max); if (v) context[k] = v; }
-  return { kind, text, requestId, context, marks };
+  return { kind, text, requestId, context, marks, ...(typeof b.urgent === 'boolean' ? { urgent: b.urgent } : {}) };
 }
 
 const int = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
@@ -122,6 +123,8 @@ export async function forwardFeedback({ config, fb, user, fetchImpl, timeoutMs }
       action: 'create', kind: fb.kind, text: fb.text,
       ...(fb.requestId ? { requestId: fb.requestId } : {}),
       ...(fb.marks?.length ? { marks: fb.marks } : {}),
+      // Urgent goes live at once; not urgent waits in the batch (the orchestrator decides when it is left out: bug yes, idea no).
+      ...(typeof fb.urgent === 'boolean' ? { urgent: fb.urgent } : {}),
       context: fb.context,
       author: { id: line(user?.id, 64), name: line(user?.name, 60) }
     }
@@ -138,6 +141,8 @@ export function cleanItem(it) {
     title: line(o.title, 160),
     kind: o.kind === 'idea' ? 'idea' : 'bug',
     stage: STAGES.includes(o.stage) ? o.stage : 'queued',
+    urgent: o.urgent !== false,
+    ...(o.stage === 'staged' ? { releasing: o.releasing === true } : {}),
     progress: int(o.progress, 0, 100) ?? 0,
     summary: String(o.summary ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 1000),
     ...(o.ask ? { ask: line(o.ask, 500), askOptions: (Array.isArray(o.askOptions) ? o.askOptions : []).slice(0, 4).map(x => line(x, 80)).filter(Boolean), askKind: line(o.askKind, 20) } : {}),
@@ -152,10 +157,16 @@ export function cleanItem(it) {
   };
 }
 
-/** The requests, newest first. */
+/** The last batch release, as the screen draws it: going out now or not, when it started, how many. */
+export function cleanRelease(r) {
+  if (!r || typeof r !== 'object') return null;
+  return { live: r.live === true, status: line(r.status, 20), startedAt: int(r.startedAt, 0, 1e14), count: int(r.count, 0, 1000) ?? 0, link: https(r.link) };
+}
+
+/** The requests, newest first, and the last batch release. */
 export async function listFeedback({ config, fetchImpl, timeoutMs }) {
   const data = await call({ config, fetchImpl, timeoutMs, payload: { action: 'list' } });
-  return { items: (Array.isArray(data.items) ? data.items : []).slice(0, 100).map(cleanItem).filter(it => ID.test(it.id)) };
+  return { items: (Array.isArray(data.items) ? data.items : []).slice(0, 100).map(cleanItem).filter(it => ID.test(it.id)), release: cleanRelease(data.release) };
 }
 
 /** What the person at the screen asked of one request, checked before anything is sent. */
@@ -163,6 +174,8 @@ export function parseAct(body) {
   const b = body && typeof body === 'object' ? body : {};
   const action = String(b.action ?? '');
   if (!ACTIONS.includes(action)) throw new FeedbackError(400, `action must be one of ${ACTIONS.join(', ')}`);
+  // The batch goes out as one: no request id, only "again" when the last release looks stuck.
+  if (action === 'release') return { action, force: b.force === true };
   const id = String(b.id ?? '');
   if (!ID.test(id)) throw new FeedbackError(400, 'bad id');
   const field = (v, max, name) => {
@@ -175,11 +188,19 @@ export function parseAct(body) {
   const note = field(b.note, 1000, 'note'), choice = field(b.choice, 80, 'choice'), text = field(b.text, 1000, 'text');
   if (action === 'rework' && !note) throw new FeedbackError(400, 'say what to fix');
   if (action === 'reply' && !choice && !text) throw new FeedbackError(400, 'an answer is needed');
-  return { action, id, note, choice, text };
+  if (action === 'urgent' && typeof b.urgent !== 'boolean') throw new FeedbackError(400, 'urgent must be true or false');
+  return { action, id, note, choice, text, ...(action === 'urgent' ? { urgent: b.urgent } : {}) };
 }
 
-/** accept, rework, reply or cancel on one request. Resolves { stage } (or the orchestrator's own answer body for reply). */
+/**
+ * accept, rework, reply, cancel or urgent on one request, or release for the whole batch.
+ * Resolves { stage } (release: { stage: null, count }).
+ */
 export async function actOnFeedback({ config, act, fetchImpl, timeoutMs }) {
-  const data = await call({ config, fetchImpl, timeoutMs, payload: { action: act.action, id: act.id, ...(act.note ? { note: act.note } : {}), ...(act.choice ? { choice: act.choice } : {}), ...(act.text ? { text: act.text } : {}) } });
+  if (act.action === 'release') {
+    const data = await call({ config, fetchImpl, timeoutMs, payload: { action: 'release', ...(act.force ? { force: true } : {}) } });
+    return { stage: null, count: Array.isArray(data.ids) ? data.ids.length : 0 };
+  }
+  const data = await call({ config, fetchImpl, timeoutMs, payload: { action: act.action, id: act.id, ...(act.note ? { note: act.note } : {}), ...(act.choice ? { choice: act.choice } : {}), ...(act.text ? { text: act.text } : {}), ...(act.action === 'urgent' ? { urgent: act.urgent } : {}) } });
   return { stage: STAGES.includes(data.stage) ? data.stage : null };
 }

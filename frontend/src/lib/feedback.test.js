@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest'
-import { FEEDBACK_MAX, FEEDBACK_IGNORE, SECTIONS, actFeedback, attentionCount, canGiveFeedback, currentContext, describeElement, feedbackContext, feedbackCopy, feedbackReady, groupItems, isHuge, listFeedback, markFrom, newRequestId, selectorOf, sendFeedback, stageLabel, targetAt, wireMark } from './feedback.js'
+import { FEEDBACK_MAX, FEEDBACK_IGNORE, SECTIONS, actFeedback, attentionCount, canGiveFeedback, currentContext, describeElement, feedbackContext, feedbackCopy, feedbackReady, groupItems, isHuge, listFeedback, listFixes, markFrom, urgentByDefault, newRequestId, selectorOf, sendFeedback, stageLabel, targetAt, wireMark } from './feedback.js'
 import { MAX_MARKS, addMark, getDraft, removeMark, resetDraft, setDraft } from './feedback-draft.js'
 
 describe('the words', () => {
@@ -111,7 +111,7 @@ describe('the draft', () => {
     expect(getDraft().marks.map(m => [m.n, m.note])).toEqual([[1, 'a'], [2, 'c']])
     expect(getDraft().text).toBe('hello')
     resetDraft()
-    expect(getDraft()).toEqual({ kind: 'bug', text: '', marks: [], requestId: null })
+    expect(getDraft()).toEqual({ kind: 'bug', text: '', marks: [], requestId: null, urgent: null })
   })
   it('takes no more places than a request can hold', () => {
     resetDraft()
@@ -177,7 +177,7 @@ describe('My fixes', () => {
     expect(groupItems(items).map(g => [g.id, g.items.map(i => i.id)])).toEqual([['attention', ['b', 'd']], ['progress', ['c', 'f', 'g']], ['closed', ['a', 'e']]])
     expect(groupItems([])).toEqual([])
     expect(groupItems(null)).toEqual([])
-    expect(SECTIONS.flatMap(s => s.stages).sort()).toEqual(['closed', 'failed', 'cancelled', 'paused', 'queued', 'review', 'running', 'shipping', 'waiting'].sort())
+    expect(SECTIONS.flatMap(s => s.stages).sort()).toEqual(['closed', 'failed', 'cancelled', 'paused', 'queued', 'review', 'running', 'shipping', 'staged', 'waiting'].sort())
   })
   it('counts what waits for the owner', () => {
     expect(attentionCount([it_('a', 'review'), it_('b', 'waiting'), it_('c', 'running'), it_('d', 'closed')])).toBe(2)
@@ -207,5 +207,27 @@ describe('My fixes', () => {
     await expect(actFeedback({ id: 'a', action: 'accept' }, fail(429, {}))).rejects.toMatchObject({ kind: 'busy' })
     await expect(actFeedback({ id: 'a', action: 'accept' }, fail(502, {}))).rejects.toMatchObject({ kind: 'fail' })
     await expect(actFeedback({ id: 'a', action: 'accept' }, fail(0, undefined))).rejects.toMatchObject({ kind: 'offline' })
+  })
+  it('puts done work that is not urgent in the batch, between what needs the owner and what is under way', () => {
+    const items = [it_('a', 'staged'), it_('b', 'review'), it_('c', 'running')]
+    expect(groupItems(items).map(g => g.id)).toEqual(['attention', 'batch', 'progress'])
+  })
+  it('a bug is urgent, an idea waits in the batch, and a choice is sent only when made', async () => {
+    expect(urgentByDefault('bug')).toBe(true)
+    expect(urgentByDefault('idea')).toBe(false)
+    const post = vi.fn().mockResolvedValue({ ok: true })
+    await sendFeedback({ kind: 'idea', text: 'x', urgent: false }, post)
+    expect(JSON.parse(post.mock.calls[0][1].body).urgent).toBe(false)
+    await sendFeedback({ kind: 'idea', text: 'x' }, post)
+    expect('urgent' in JSON.parse(post.mock.calls[1][1].body)).toBe(false)
+  })
+  it('switches urgency, releases the batch without an id, and reads the last release', async () => {
+    const post = vi.fn().mockResolvedValue({ ok: true, stage: null })
+    await actFeedback({ id: 'fa-1', action: 'urgent', urgent: false }, post)
+    expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({ id: 'fa-1', action: 'urgent', urgent: false })
+    await actFeedback({ action: 'release', force: true }, post)
+    expect(JSON.parse(post.mock.calls[1][1].body)).toEqual({ action: 'release', force: true })
+    expect(await listFixes(async () => ({ ok: true, items: [{ id: 'a' }], release: { live: true } }))).toEqual({ items: [{ id: 'a' }], release: { live: true } })
+    expect(await listFixes(async () => ({ ok: true }))).toEqual({ items: [], release: null })
   })
 })
