@@ -13,11 +13,15 @@ export function canMoveActiveWorkoutUnit(active, index, direction) {
   return moveTarget(active, index, direction) !== null
 }
 
-export function moveActiveWorkoutUnit(active, index, direction) {
+// `keepCur`: the chip row's drag moves a unit that may not be the one you are on, so the marker
+// stays on the exercise it was on instead of following the moved one (the buttons and the ⋯ menu
+// move the exercise you are looking at, so they leave it off and the marker follows it).
+export function moveActiveWorkoutUnit(active, index, direction, { keepCur = false } = {}) {
   const move = moveTarget(active, index, direction)
   if (!move) return null
 
   const selected = active.entries[index]
+  const marked = keepCur ? active.entries[active.cur] : null
   const reorderedUnits = [...move.units]
   const sourceUnit = reorderedUnits[move.source]
   reorderedUnits[move.source] = reorderedUnits[move.target]
@@ -26,7 +30,7 @@ export function moveActiveWorkoutUnit(active, index, direction) {
   const reorderedEntries = indices.map(entryIndex => active.entries[entryIndex])
 
   active.entries.splice(0, active.entries.length, ...reorderedEntries)
-  active.cur = active.entries.indexOf(selected)
+  active.cur = keepCur && marked ? Math.max(0, active.entries.indexOf(marked)) : active.entries.indexOf(selected)
   return { indices }
 }
 

@@ -3423,14 +3423,19 @@ describe('set-row column header', () => {
     await mount([exercise('0025', [false, false]), exercise('0027', [false, false])], 0, { active: { workoutView: 'list' } })
     const names = namesIn(container).filter(n => /Set \d|More|Add set/.test(n))
     expect(repeated(names)).toEqual([])
-    const more = [...container.querySelectorAll('.exhd button.iconbtn')].map(b => b.getAttribute('aria-label'))
+    const more = [...container.querySelectorAll('.exhd button.iconbtn:not(.iconbtn-danger)')].map(b => b.getAttribute('aria-label'))
     expect(more).toHaveLength(2)
     expect(more.every(n => /^More, \S/.test(n))).toBe(true)
+    // each exercise has its own visible remove button, named after it
+    const trash = [...container.querySelectorAll('.exhd button.iconbtn-danger')].map(b => b.getAttribute('aria-label'))
+    expect(trash).toHaveLength(2)
+    expect(trash.every(n => /^Remove exercise, \S/.test(n))).toBe(true)
     expect(names.filter(n => /^input\|Set 1: Reps, /.test(n))).toEqual(['input|Set 1: Reps, Barbell Bench Press', 'input|Set 1: Reps, Barbell Bent Over Row'])
     // One exercise on screen (the default cards): the short names, no exercise in them.
     await unmount()
     await mount([exercise('0025', [false, false]), exercise('0027', [false, false])])
-    expect(container.querySelector('.exhd button.iconbtn').getAttribute('aria-label')).toBe('More')
+    expect(container.querySelector('.exhd button.iconbtn:not(.iconbtn-danger)').getAttribute('aria-label')).toBe('More')
+    expect(container.querySelector('.exhd button.iconbtn-danger').getAttribute('aria-label')).toBe('Remove exercise')
     expect(namesIn(container)).toContain('input|Set 1: Reps')
   })
   it('tells the same exercise twice in one session apart by its place', async () => {

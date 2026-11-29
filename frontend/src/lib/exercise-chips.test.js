@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryProgress, exerciseChips } from './exercise-chips.js'
+import { entryProgress, exerciseChips, chipDragStep } from './exercise-chips.js'
 
 const ex = (sets, extra = {}) => ({ id: 'x', sets: sets.map(done => ({ w: 60, r: 5, done })), ...extra })
 
@@ -48,5 +48,31 @@ describe('exercise chips (#323)', () => {
     // a superset counts every member's sets
     expect(fills([ex([true, true], { sg: 'a' }), ex([false, false, false, false], { sg: 'a' })])[0]).toBeCloseTo(1 / 3)
     expect(fills([ex([])])).toEqual([0])
+  })
+
+  it('steps a dragged chip one place once the finger passes the neighbour centre, not before', () => {
+    const rects = [{ left: 0, right: 28 }, { left: 34, right: 62 }, { left: 68, right: 108 }]
+    expect(chipDragStep(rects, 0, 10)).toBe(0)
+    expect(chipDragStep(rects, 0, 40)).toBe(0)       // inside the next chip, not past its centre (48)
+    expect(chipDragStep(rects, 0, 49)).toBe(1)
+    expect(chipDragStep(rects, 1, 13)).toBe(-1)      // past the first chip's centre (14) going left
+    expect(chipDragStep(rects, 1, 20)).toBe(0)
+    expect(chipDragStep(rects, 2, 500)).toBe(0)      // nothing to the right of the last chip
+    expect(chipDragStep(rects, 0, -50)).toBe(0)      // nothing to the left of the first one
+  })
+
+  it('does not flip straight back after a swap of two chips of different width', () => {
+    // [28 wide, 40 wide]: drag the first one right past the second one's centre (54).
+    const before = [{ left: 0, right: 28 }, { left: 34, right: 74 }]
+    expect(chipDragStep(before, 0, 55)).toBe(1)
+    // After the swap the wide chip is first and the dragged one second; the finger is still at 55.
+    const after = [{ left: 0, right: 40 }, { left: 46, right: 74 }]
+    expect(chipDragStep(after, 1, 55)).toBe(0)
+  })
+
+  it('gives no step for bad input', () => {
+    expect(chipDragStep(null, 0, 5)).toBe(0)
+    expect(chipDragStep([], 0, 5)).toBe(0)
+    expect(chipDragStep([{ left: 0, right: 10 }], 0, NaN)).toBe(0)
   })
 })

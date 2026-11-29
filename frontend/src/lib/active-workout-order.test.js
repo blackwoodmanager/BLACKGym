@@ -31,6 +31,24 @@ describe('active workout whole-unit order', () => {
     expect(active.cur).toBe(1)
   })
 
+  it('keepCur: moving another unit leaves the marker on the exercise it was on', () => {
+    const a = entry('a'), b = entry('b'), c = entry('c')
+    const active = { cur: 2, entries: [a, b, c] }
+    // drag the first chip one place right: a and b swap, the marker (c) does not move
+    expect(moveActiveWorkoutUnit(active, 0, 1, { keepCur: true })?.indices).toEqual([1, 0, 2])
+    expect(active.entries.map(e => e.id)).toEqual(['b', 'a', 'c'])
+    expect(active.cur).toBe(2)
+    // drag the marked exercise itself: the marker goes with it
+    expect(moveActiveWorkoutUnit(active, 2, -1, { keepCur: true })?.indices).toEqual([0, 2, 1])
+    expect(active.entries.map(e => e.id)).toEqual(['b', 'c', 'a'])
+    expect(active.cur).toBe(1)
+    // a swap that crosses the marker moves it by one place
+    const d = { cur: 1, entries: [entry('x'), entry('y'), entry('z')] }
+    moveActiveWorkoutUnit(d, 0, 1, { keepCur: true })
+    expect(d.entries.map(e => e.id)).toEqual(['y', 'x', 'z'])
+    expect(d.entries[d.cur].id).toBe('y')
+  })
+
   it('moves a complete contiguous group one unit and preserves the selected member identity', () => {
     const first = entry('group-a', { sg: 'pair', occurrenceId: 'group-a#1' })
     const selected = entry('group-b', { sg: 'pair', occurrenceId: 'group-b#1' })

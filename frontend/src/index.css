@@ -1471,6 +1471,7 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 .wmedia-add .icn{font-size:var(--fs-title3)}
 .wmedia-add:disabled{opacity:.5;cursor:default}
 .wmedia-note{margin:6px 2px 0;line-height:1.35}
+.wrow-repeat{flex:none;color:var(--acc-ink)}
 .wrow-media{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-caption);color:var(--label-2);flex:none}
 /* A set's own form video (SetVideo.jsx): the film sheet, the badge under a set row, the player
    (inline under the row, or in a sheet), an exercise's strip of videos and two dates side by side. */
@@ -3333,6 +3334,13 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .wchip>*{position:relative;z-index:1}
 .wchip .icn{width:12px;height:12px}
 .wchip:active{transform:scale(var(--press-scale-sm))}
+.iconbtn.iconbtn-danger{color:var(--red)}
+.iconbtn.iconbtn-danger:disabled{opacity:.4}
+.wchips{-webkit-touch-callout:none}
+.wchip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* A chip held for a drag: lifted and a little larger, the row keeps its place under it. */
+.wchips[data-reordering]{touch-action:none;cursor:grabbing}
+.wchip.lift{transform:scale(1.18);box-shadow:0 3px 10px rgba(0,0,0,0.35),0 0 0 1.5px var(--acc);z-index:2;transition:none}
 .wchip.partial{--ring:var(--orange);color:var(--label)}
 .wchip.done{--ring:transparent;color:var(--label)}
 .wchip.done::before{background-color:var(--green);background-color:color-mix(in srgb,var(--green) 55%,var(--surface))}

@@ -3971,16 +3971,32 @@ function Calendar({ start, close, help = false }) {
 export const calendarSheet = (start, { help = false } = {}) => ui().openSheet(close => <Calendar start={start} close={close} help={help} />)
 
 /* shared small workout row (used in lists) */
-export function WorkoutRow({ w, onClick, tour }) {
+// `onRepeat`: a button on the row that copies this workout into a new session today (History).
+// A row with a control of its own is not a button itself (card dismiss pass): the text opens the
+// workout, stretched over the row (.tap-main), and the repeat button sits above it.
+export function WorkoutRow({ w, onClick, tour, onRepeat }) {
   const st = useStore(s => s.S)
   const glyph = glyphOf((st.routines.find(r => r.id === w.routineId) || {}).emoji)
   const mediaN = workoutMediaCount(w)
-  return <div className="item" data-tour={tour} {...tappable(onClick)}>
-    <span className="lrow-i" style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19 }}><Icon name={glyph} /></span>
-    <div className="grow"><div className="tt">{w.name}</div>
-      <div className="ss">{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></div>
+  const icon = <span className="lrow-i" style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19 }}><Icon name={glyph} /></span>
+  const text = <><div className="tt">{w.name}</div>
+    <div className="ss">{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></>
+  const tail = <>
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
     {w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
+  </>
+  if (onRepeat) return <div className="item tap-host" data-tour={tour}>
+    {icon}
+    <button type="button" className="grow item-open tap-main" onClick={() => onClick?.(w)}>{text}</button>
+    {tail}
+    <button type="button" className="iconbtn wrow-repeat" aria-label={nameIn(w.name, t('Repeat today'))} title={t('Repeat today')}
+      onClick={() => onRepeat(w)}><Icon name="reset" /></button>
+    <Icon name="chevronRight" className="chev" />
+  </div>
+  return <div className="item" data-tour={tour} {...tappable(onClick)}>
+    {icon}
+    <div className="grow">{text}</div>
+    {tail}
     <Icon name="chevronRight" className="chev" />
   </div>
 }

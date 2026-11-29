@@ -31,3 +31,19 @@ export function exerciseChips(entries, cur) {
     return { key: unit.join('-'), unit, n: k + 1, state, fill, current: unit.includes(cur) }
   })
 }
+
+/**
+ * One step of dragging a chip along the row: the chip at row position `ord` swaps with its
+ * neighbour once the finger at `x` is past that neighbour's centre. Returns -1 (one place left),
+ * 1 (one place right) or 0 (stay). The centre, not the edge, so the swap cannot flip straight back
+ * when the two chips differ in width (a superset chip carries a link icon). `rects` are the chips'
+ * boxes in row order ({ left, right }). The caller repeats the step until it answers 0, once per
+ * render, so a long drag crosses several chips.
+ */
+export function chipDragStep(rects, ord, x) {
+  if (!Array.isArray(rects) || !Number.isFinite(x) || !Number.isInteger(ord) || !rects[ord]) return 0
+  const next = rects[ord + 1], prev = rects[ord - 1]
+  if (next && x > (next.left + next.right) / 2) return 1
+  if (prev && x < (prev.left + prev.right) / 2) return -1
+  return 0
+}
