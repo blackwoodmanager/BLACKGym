@@ -3,7 +3,7 @@
    its own changes (an older app, an API planner) must hold in this side's merge. */
 import { describe, expect, it } from 'vitest'
 import * as S from '../../../api/sync-stamps.js'
-import { highestStamp, mergeDeletions, mergeEdits, mergeStates, stampChange, stampEntry, stampEdits, stampRestore } from './sync-merge.js'
+import { highestStamp, mergeDeletions, mergeEdits, mergeStates, stampChange, stampEntry, stampEdits, stampRestore, stampWorkout } from './sync-merge.js'
 
 const clone = v => JSON.parse(JSON.stringify(v))
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 } }
@@ -135,3 +135,56 @@ describe('the write ids are no setting', () => {
   })
 })
 
+
+// Home and gym (lib/workout-kind.js): `kind` on a workout, a routine and a place, `tint` on a
+// place. They are plain fields of their entry, so they ride the same field-by-field stamps as
+// every other: both sides stamp them alike, and the merge keeps a kind set on one device beside
+// an edit made on the other.
+describe('kind and tint are stamped and merged like any field of their entry', () => {
+  const T = 1_800_000_000_000
+  // A saved workout is stamped by the screen that changes it (stampWorkout), as the app does for a kind.
+  const change = (prev, wall, mut) => { const n = clone(prev); mut(n); n._ts = stampChange(prev, n, wall); return n }
+  const doc0 = () => ({ _ts: T, unit: 'kg', favEx: [],
+    workouts: [{ id: 'w1', d: '2026-11-06', start: T - 2e6, end: T - 1e6, name: 'Дом · Отжимания на барах', entries: [] }],
+    routines: [{ id: 'r1', name: 'Отжимания дома light', ex: [], _ts: T }],
+    equipProfiles: [{ id: 'p1', name: 'Home', equipment: [], _ts: T }] })
+
+  it('both sides stamp the field the same way', () => {
+    for (const [old, x] of [
+      [{ id: 'w1', name: 'A', _f: { name: 5 } }, { id: 'w1', name: 'A', kind: 'home' }],
+      [{ id: 'r1', name: 'A', kind: 'gym', _f: { kind: 5 } }, { id: 'r1', name: 'A', kind: 'home' }],
+      [{ id: 'p1', name: 'Home', kind: 'home' }, { id: 'p1', name: 'Home', kind: 'home', tint: 'purple' }],
+      [{ id: 'p1', name: 'Home', kind: 'home', tint: 'purple', _f: { tint: 7 } }, { id: 'p1', name: 'Home', kind: 'home' }],
+    ]) expect(S.stampEntry(clone(old), clone(x), 99)).toEqual(stampEntry(clone(old), clone(x), 99))
+  })
+
+  it('a kind set on one device and an edit on the other both survive, in either order', () => {
+    const base = doc0()
+    const A = change(base, T + 10, n => { n.workouts[0].kind = 'home'; stampWorkout(n.workouts[0], T + 10); n.routines[0].kind = 'home'; n.equipProfiles[0].kind = 'home'; n.equipProfiles[0].tint = 'purple' })
+    const B = change(base, T + 20, n => { n.workouts[0].note = 'easy'; stampWorkout(n.workouts[0], T + 20); n.routines[0].name = 'Push-ups'; n.equipProfiles[0].name = 'Flat' })
+    for (const m of [mergeStates(A, B), mergeStates(B, A)]) {
+      expect(m.workouts[0]).toMatchObject({ kind: 'home', note: 'easy' })
+      expect(m.routines[0]).toMatchObject({ kind: 'home', name: 'Push-ups' })
+      expect(m.equipProfiles[0]).toMatchObject({ kind: 'home', tint: 'purple', name: 'Flat' })
+    }
+  })
+
+  it('the kind picked last wins, whichever copy is the newer overall', () => {
+    const base = change(doc0(), T + 5, n => { n.workouts[0].kind = 'home'; stampWorkout(n.workouts[0], T + 5) })
+    const A = change(base, T + 10, n => { n.workouts[0].kind = 'gym'; stampWorkout(n.workouts[0], T + 10) })
+    const B = change(base, T + 30, n => { n.workouts[0].note = 'later, and about something else'; stampWorkout(n.workouts[0], T + 30) })
+    expect(mergeStates(A, B).workouts[0].kind).toBe('gym')
+    expect(mergeStates(B, A).workouts[0].kind).toBe('gym')
+  })
+
+  it('a copy from an app that never heard of kinds does not take them away', () => {
+    const withKind = change(doc0(), T + 10, n => { n.workouts[0].kind = 'home'; stampWorkout(n.workouts[0], T + 10); n.routines[0].kind = 'home' })
+    // The older app holds the copy from before, and changes something of its own later.
+    const older = change(doc0(), T + 40, n => { n.restSec = 120 })
+    for (const m of [mergeStates(withKind, older), mergeStates(older, withKind)]) {
+      expect(m.workouts[0].kind).toBe('home')
+      expect(m.routines[0].kind).toBe('home')
+      expect(m.restSec).toBe(120)
+    }
+  })
+})

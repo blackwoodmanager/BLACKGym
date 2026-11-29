@@ -82,6 +82,19 @@ export function dayRoutines(S, iso, today) {
   return [first];
 }
 
+// Home or gym (frontend/src/lib/workout-kind.js): a workout's own kind, else its place's, else
+// gym. A calendar has no colour of ours to show it in, so a home session says so in its title
+// ("Home: Push-ups"); a gym session, the usual case, is left as it was.
+const cleanKind = v => (typeof v === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(v) && v !== 'all' ? v : '');
+function workoutKind(w, S) {
+  const own = cleanKind(w?.kind);
+  if (own) return own;
+  const id = w?.gym && typeof w.gym === 'object' ? w.gym.id : null;
+  const place = id == null ? null : list(S?.equipProfiles).find(p => p && p.id === id);
+  return (place && cleanKind(place.kind)) || 'gym';
+}
+const kindPrefix = kind => (!kind || kind === 'gym' ? '' : kind === 'home' ? 'Home: ' : kind.charAt(0).toUpperCase() + kind.slice(1) + ': ');
+
 /**
  * The feed's text. `opts`: { uid, now, tz, done (with finished workouts), name (the profile's) }.
  * Every event has a stable UID, so a calendar updates an event in place instead of doubling it.
@@ -114,7 +127,7 @@ export function buildIcs(S, { uid = 'u', now = Date.now(), tz = S?.reminder?.tz,
         'UID:' + icsText(`done-${String(w.id).slice(0, 60)}-${uid}@opengym`),
         'DTSTAMP:' + stamp(now),
         'DTSTART:' + stamp(start), 'DTEND:' + stamp(end),
-        'SUMMARY:' + icsText('✓ ' + (String(w.name || '').slice(0, NAME_MAX) || 'Workout')),
+        'SUMMARY:' + icsText('✓ ' + kindPrefix(workoutKind(w, S)) + (String(w.name || '').slice(0, NAME_MAX) || 'Workout')),
         'DESCRIPTION:' + icsText([`${sets} ${sets === 1 ? 'set' : 'sets'}`, ...names].join('\n')),
         'CATEGORIES:openGym,Workout', 'TRANSP:TRANSPARENT',
       ]);
@@ -132,7 +145,7 @@ export function buildIcs(S, { uid = 'u', now = Date.now(), tz = S?.reminder?.tz,
         'UID:' + icsText(`plan-${iso}-${String(id).slice(0, 60)}-${uid}@opengym`),
         'DTSTAMP:' + stamp(now),
         'DTSTART;VALUE=DATE:' + dateValue(iso), 'DTEND;VALUE=DATE:' + dateValue(addDays(iso, 1)),
-        'SUMMARY:' + icsText([r.emoji, String(r.name || 'Workout').slice(0, NAME_MAX)].filter(Boolean).join(' ')),
+        'SUMMARY:' + icsText([r.emoji, kindPrefix(cleanKind(r.kind)) + String(r.name || 'Workout').slice(0, NAME_MAX)].filter(Boolean).join(' ')),
         ...(exNames.length ? ['DESCRIPTION:' + icsText(exNames.join('\n'))] : []),
         'CATEGORIES:openGym,Plan', 'TRANSP:TRANSPARENT',
       ]);

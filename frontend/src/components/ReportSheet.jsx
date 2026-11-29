@@ -1,5 +1,6 @@
 // "Performance report (PDF)": pick a stretch of days, get everything it adds up to on paper
 // (lib/report-print.js). Opened from Stats, History and Settings > Data.
+import { scopedLifts } from '../lib/stats-scope.js'
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -13,7 +14,8 @@ import { Button, Segmented, Row } from './ui.jsx'
 import DateField from './DateField.jsx'
 
 export function ReportSheet({ close }) {
-  const S = useStore(s => s.S)
+  // Home and gym apart (lib/stats-scope.js): the kind Stats is showing, never the two mixed.
+  const S = scopedLifts(useStore(s => s.S))
   const today = todayISO()
   const [range, setRange] = useState('4w')
   const [from, setFrom] = useState(() => reportRange('4w', { today }).from)
