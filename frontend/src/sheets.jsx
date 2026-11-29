@@ -62,8 +62,8 @@ import { sameMuscleFirst, swapMuscleOf } from './lib/similar-exercises.js'
 import { suggestedSubstitutes, relatedSubstitutes } from './lib/exercise-substitutes.js'
 import { backupSuggestions } from './lib/backup-suggestions.js'
 import { refusalsFor, markUsed } from './lib/session-targets.js'
-import { kindView, currentKindView, startKind, kindsOn, cleanKind, kindOf, placeOfKind, kindIcon, kindColor, kindsByDay, kindsIn, KINDS, KIND_GYM } from './lib/workout-kind.js'
-import { kindLabel, KindTag } from './components/KindTag.jsx'
+import { kindView, currentKindView, startKind, kindsOn, cleanKind, kindOf, placeOfKind, kindIcon, kindColor, kindsByDay, kindsIn, placeKind, cleanTint, TINTS, KINDS, KIND_GYM } from './lib/workout-kind.js'
+import { kindLabel, KindTag, KindSwitch, tintName } from './components/KindTag.jsx'
 import { isGymSplit, brandAt, withExGym, currentGymId, cleanBrand, BRAND_MAX, placesOf, onlyPlace } from './lib/gym-split.js'
 import { exerciseMuscleSnapshot, loadOfWorkouts, MUSCLES, MUSCLE_NAME, muscleWeightsOf, muscleGroupsOf, hasExplicitMuscleMetadata, inMuscleOrder, canonicalMuscle, MUSCLE_MODEL } from './lib/muscles.js'
 import { mergeImport, importHasWeighIn } from './lib/import-csv.js'
@@ -2317,6 +2317,9 @@ function EquipmentProfileSheet({ profile, close }) {
   const [kinds, setKinds] = useState(null)
   // Your own kit (#323, lib/equipment.js): tags the catalogue has no word for.
   const [kit, setKit] = useState(() => kitOf(profile))
+  // Home or gym, and the colour it shows in (lib/workout-kind.js). Sessions started here take the kind.
+  const [kind, setKind] = useState(() => placeKind(profile))
+  const [tint, setTint] = useState(() => cleanTint(profile?.tint))
   const known = knownKit(useStore.getState().S)
   const toggle = k => setChecked(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
   const draft = { equipment: [...checked], machines: kinds ?? profileMachines(profile) }
@@ -2333,11 +2336,18 @@ function EquipmentProfileSheet({ profile, close }) {
       const fields = kinds ? machineFields([...checked], kinds) : { equipment: [...checked] }
       if (profile) {
         const p = s.equipProfiles.find(x => x.id === profile.id)
-        if (p) { p.name = name; p.equipment = fields.equipment; p.accV = ACC_V; if (fields.machines) p.machines = fields.machines; if (kit.length) p.kit = kit; else delete p.kit }
+        if (p) {
+          p.name = name; p.equipment = fields.equipment; p.accV = ACC_V; if (fields.machines) p.machines = fields.machines; if (kit.length) p.kit = kit; else delete p.kit
+          // Written only once it was ever something else than the default, so an untouched profile stays as it was.
+          if (kind !== KIND_GYM || p.kind) p.kind = kind
+          if (tint) p.tint = tint; else delete p.tint
+        }
       } else {
         const p = newProfile(name); p.equipment = fields.equipment
         if (kit.length) p.kit = kit
         if (fields.machines?.length) p.machines = fields.machines
+        if (kind !== KIND_GYM) p.kind = kind
+        if (tint) p.tint = tint
         s.equipProfiles.push(p)
         if (!s.activeEquipId) s.activeEquipId = p.id
       }
@@ -2351,6 +2361,15 @@ function EquipmentProfileSheet({ profile, close }) {
       {t('Name it after where you train (like "Home" or "Gym"), then tick what you’ve got there.')}
     </div>
     <TextField ref={nameRef} defaultValue={profile?.name || ''} placeholder={t('Profile name')} maxLength={40} />
+    <div style={{ height: 12 }} />
+    {/* Home or gym (lib/workout-kind.js): workouts started here are that kind, and show in this colour. */}
+    <h4 className="sec" id="eq-kind-h">{t('Home or gym')}</h4>
+    <KindSwitch value={kind} onChange={setKind} of={t('Home or gym')} />
+    <div className="tint-row" role="group" aria-label={t('Colour')}>
+      {['', ...TINTS].map(c => <button key={c || 'auto'} type="button" className={'swatch tint' + (tint === c ? ' on' : '')} aria-pressed={tint === c}
+        style={{ '--tint': c ? `var(--${c})` : `var(--kind-${KINDS.includes(kind) ? kind : KIND_GYM})` }}
+        aria-label={c ? t('Colour') + ': ' + tintName(c) : t('Colour') + ': ' + t('Default')} title={c ? tintName(c) : t('Default')} onClick={() => setTint(c)} />)}
+    </div>
     <div style={{ height: 12 }} />
     <div className="chips">
       {ALL_EQUIPMENT.filter(k => !MACHINE_EQ.includes(k)).map(k => (
@@ -4085,16 +4104,16 @@ function dailyCheckinSheet(routineIds, opts) {
 // `opts` from the Apple Watch (lib/watch-sync.js): a session started there keeps the watch's id,
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
 export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, kind: asKind = null } = {}) {
-  // The place of the kind picked at the start comes in first, so its equipment is the one in use.
-  const want = cleanKind(asKind)
-  if (want && S().active == null) {
-    const to = placeOfKind(S(), want)
+  // Home and gym are two histories (lib/workout-kind.js): the session is built from its own
+  // kind's, so "last time" and the progression never read the other's. The kind is the one picked
+  // at the start, else the routine's own, else the active place's.
+  const kind = cleanKind(asKind) || startKind(S(), routineIds)
+  // A place of that kind comes in first, so the equipment in use is the one that is there.
+  if (S().active == null && kindsOn(S())) {
+    const to = placeOfKind(S(), kind)
     if (to && to.id !== S().activeEquipId) update(s => { switchGym(s, to.id) })
   }
   const all = S()
-  // Home and gym are two histories (lib/workout-kind.js): the session is built from its own
-  // kind's, so "last time" and the progression never read the other's.
-  const kind = want || startKind(all, routineIds)
   const st = kindView(all, kind)
   const built = buildCombinedEntries(st, routineIds)
   const { routineIds: rids, routines } = built

@@ -38,7 +38,7 @@ export const SCOPE_ALL = 'all'
 export const cleanKind = v => (typeof v === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(v) && v !== SCOPE_ALL ? v : '')
 
 /** The colours a place can show in: names of the theme's colour tokens (index.css). */
-export const TINTS = ['acc', 'blue', 'green', 'orange', 'purple', 'pink', 'mint']
+export const TINTS = ['acc', 'blue', 'green', 'orange', 'purple', 'pink']
 export const cleanTint = v => (TINTS.includes(v) ? v : '')
 
 const places = S => list(S?.equipProfiles).filter(p => p && p.id != null)
@@ -317,4 +317,20 @@ export function restVsPlan(S, kind) {
     }
   }
   return n ? { avg: Math.round(sum / n), plan: Math.round(plan / n), n } : null
+}
+
+/* ---------- confirming the kinds of an old history ---------- */
+/**
+ * Writes the answers of the review: every workout and routine it asked about gets a kind of its
+ * own, home for the ids in `home` and gym for the rest, so none is asked about twice. Workouts
+ * are stamped with `stamp(w)` (lib/sync-merge.js stampWorkout) so the answer wins a sync. Mutates
+ * S (inside an update); returns how many entries changed. Nothing else in the history is touched.
+ */
+export function applyKindReview(S, { home = [], homeRoutines = [] } = {}, stamp = () => {}) {
+  const asked = kindReview(S)
+  const hw = new Set(home), hr = new Set(homeRoutines)
+  let n = 0
+  for (const w of asked.workouts) { w.kind = hw.has(w.id) ? KIND_HOME : KIND_GYM; stamp(w); n++ }
+  for (const r of asked.routines) { r.kind = hr.has(r.id) ? KIND_HOME : KIND_GYM; n++ }
+  return n
 }

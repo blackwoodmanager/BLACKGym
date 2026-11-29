@@ -1,3 +1,5 @@
+import { routineKind, kindColor, kindIcon, KINDS } from '../lib/workout-kind.js'
+import { kindLabel } from '../components/KindTag.jsx'
 import { isFavRoutine, toggleFavRoutine } from '../lib/routine-favs.js'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
@@ -518,6 +520,11 @@ export default function RoutineEdit() {
         options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
       {/* Its folder in Plan (Q11): a block, a goal, or Archive. */}
       <RoutineFolderRow r={r} />
+      {/* Home or gym (lib/workout-kind.js): the kind its workouts start as. Left to the place, it
+          follows where you are when you start it. */}
+      <SelectRow icon={kindIcon(routineKind(r) || 'gym')} iconTint={routineKind(r) ? kindColor(S, routineKind(r)) : undefined} title={t('Home or gym')} sheetTitle={t('Home or gym')}
+        value={routineKind(r)} onChange={v => update(s => { const x = s.routines.find(y => y.id === id); if (v) x.kind = v; else delete x.kind })}
+        options={[{ value: '', label: t('Follows the place'), subtitle: t('The kind of the place you are at when you start it.') }, ...KINDS.map(k => ({ value: k, label: kindLabel(k) }))]} />
       {/* How the routine runs (lib/circuit.js): set by set, or on the clock as one circuit. */}
       <SelectRow icon="stopwatch" title={t('Routine type')} sheetTitle={t('Routine type')} value={routineType} onChange={pickRoutineType}
         options={['regular', 'circuit', 'amrap', 'emom', 'intervals', 'runwalk'].map(v => ({ value: v, label: typeName(v), subtitle: t(v === 'regular' ? 'Set by set, at your own pace. Supersets welcome.' : MODE_HINT[v]) }))} />

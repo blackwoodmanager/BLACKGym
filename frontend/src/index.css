@@ -4787,3 +4787,5 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .kind-stat{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:var(--hair) solid var(--sep)}
 .kind-stat:first-child{border-top:0}
 .kind-stat b{font-variant-numeric:tabular-nums}
+.wday-kinds{display:flex;gap:3px;justify-content:center}
+.wday-kinds .dot{margin:0}

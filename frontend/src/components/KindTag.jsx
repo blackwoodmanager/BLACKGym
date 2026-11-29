@@ -9,6 +9,10 @@ import { Segmented } from './ui.jsx'
 /** The word for a kind; a kind the app does not know yet goes by its own name. */
 export const kindLabel = kind => (kind === KIND_HOME ? t('Home') : kind === KIND_GYM ? t('Gym') : kind === SCOPE_ALL ? t('All') : String(kind || ''))
 
+const TINT_NAMES = { acc: 'Accent', blue: 'Blue', green: 'Green', orange: 'Orange', purple: 'Purple', pink: 'Pink' }
+/** A place's colour by name, for a screen reader and the tooltip. */
+export const tintName = tint => t(TINT_NAMES[tint] || 'Default')
+
 /** The kind as a small tag: icon and word in the kind's colour. `word={false}` keeps the name for screen readers only. */
 export function KindTag({ kind, word = true, className = '' }) {
   const color = useStore(s => kindColor(s.S, kind))

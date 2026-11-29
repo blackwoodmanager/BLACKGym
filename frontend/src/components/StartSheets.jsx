@@ -1,6 +1,6 @@
 import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
 import Icon from './Icon.jsx'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { startFlow, menuSheet } from '../sheets.jsx'
@@ -16,6 +16,9 @@ import { glyphOf } from '../lib/glyphs.js'
 import { leftoversBefore } from '../lib/leftovers.js'
 import { Button, Row } from './ui.jsx'
 import MiniBodyMap from './MiniBodyMap.jsx'
+import { kindsOn, startKind, kindColor, kindView, placeOfKind } from '../lib/workout-kind.js'
+import { gymLabel, activeGym } from '../lib/gym-inventory.js'
+import { KindSwitch, KindTag, kindLabel } from './KindTag.jsx'
 
 const ui = () => useUI.getState()
 const S = () => useStore.getState().S
@@ -23,31 +26,33 @@ const S = () => useStore.getState().S
 // Settings → Workout → "Preview before starting" (#976): a planned session opens on what it
 // holds, with Start at its foot, instead of starting on the tap. Off (the default) starts at once,
 // the way it always did. Every start of a planned session goes through here.
-export function startOrPreview(routineIds) {
+// `opts.kind` (lib/workout-kind.js): home or gym, when the start picker's switch said so; without
+// it the routine's own kind, else the active place's, decides.
+export function startOrPreview(routineIds, opts = {}) {
   const ids = [].concat(routineIds || [])
   // #985: the last session ended before its routine did. Asked once per such session, then the
   // answer is remembered (S.leftoverSeen) and Start goes back to one tap.
   const left = ids.length ? leftoversBefore(S(), todayISO(), ids) : null
-  if (left) return askLeftovers(left, ids)
-  if (S().previewStart === true && ids.length) { previewSheet(ids); return }
-  startFlow(ids)
+  if (left) return askLeftovers(left, ids, opts)
+  if (S().previewStart === true && ids.length) { previewSheet(ids, opts); return }
+  if (Object.keys(opts).length) startFlow(ids, opts); else startFlow(ids)
 }
 
 const answered = left => useStore.getState().update(s => { s.leftoverSeen = left.key })
 const leftFrom = left => t('From {0}, {1}', deriveSessionName(left.routines.map(r => r.name)), fmtDaysAgo(left.d))
 /** Starts the leftovers first, then `ids` (today's plan, or nothing). */
-export function startWithLeftovers(left, ids = []) {
+export function startWithLeftovers(left, ids = [], opts = {}) {
   answered(left)
-  startFlow(ids, { lead: left })
+  startFlow(ids, { ...opts, lead: left })
 }
-function askLeftovers(left, ids) {
+function askLeftovers(left, ids, opts = {}) {
   const n = left.ex.length
   menuSheet({
     title: tn('You didn’t get to {0} exercise last time', 'You didn’t get to {0} exercises last time', n),
     subtitle: leftFrom(left),
     items: [
-      { icon: 'play', label: tn('Start with the {0} exercise you didn’t get to', 'Start with the {0} exercises you didn’t get to', n), sub: t('Then today’s plan, as usual'), onClick: () => startWithLeftovers(left, ids) },
-      { icon: 'skipForward', label: t('Just today’s plan'), sub: t('Let them go. No one’s counting.'), onClick: () => { answered(left); startOrPreview(ids) } },
+      { icon: 'play', label: tn('Start with the {0} exercise you didn’t get to', 'Start with the {0} exercises you didn’t get to', n), sub: t('Then today’s plan, as usual'), onClick: () => startWithLeftovers(left, ids, opts) },
+      { icon: 'skipForward', label: t('Just today’s plan'), sub: t('Let them go. No one’s counting.'), onClick: () => { answered(left); startOrPreview(ids, opts) } },
     ],
   })
 }
@@ -64,7 +69,16 @@ function StartPicker({ close }) {
   const planned = new Set(sessions.flatMap(x => x.ids))
   // Starred routines first (lib/routine-favs.js, #327), each half in Plan's order.
   const others = favRoutinesFirst((st.routines || []).filter(r => !planned.has(r.id)))
-  const go = ids => { close(); startOrPreview(ids) }
+  // Home or gym (lib/workout-kind.js), once both are in use: where you are and the kind a session
+  // starts as, one tap to change. Left alone, a routine starts as its own kind; touched, the
+  // switch decides for whatever is started from this sheet.
+  const kinds = kindsOn(st)
+  const [picked, setPicked] = useState(null)
+  const kindNow = picked || startKind(st, [])
+  const place = kinds ? (picked ? placeOfKind(st, picked) : activeGym(st)) : null
+  const withKind = picked ? { kind: picked } : {}
+  const kindFor = ids => picked || startKind(st, ids)
+  const go = ids => { close(); startOrPreview(ids, withKind) }
   const nameOf = s => deriveSessionName(s.routines.map(r => r.name))
   const firstOpen = sessions.find(x => !x.done)
   const left = leftoversBefore(st, today, firstOpen ? firstOpen.ids : [])
@@ -73,17 +87,21 @@ function StartPicker({ close }) {
     <div className="muted small" style={{ marginBottom: 12 }}>
       {sessions.length ? t('Today is {0}. Or pick anything else.', sessions.map(nameOf).join(', ')) : t('Rest day, but no one’s stopping you.')}
     </div>
+    {kinds && <div data-start-kind>
+      <KindSwitch value={kindNow} onChange={setPicked} of={t('Where are you training?')} />
+      {place && <div className="muted small" style={{ margin: '-6px 0 12px' }}><Icon name="mapPin" style={{ marginInlineEnd: 4, verticalAlign: '-2px' }} />{gymLabel(place)}</div>}
+    </div>}
     {left && <div className="list menu-list" style={{ marginBottom: 14 }}>
       <Row icon="history" iconTint="var(--orange)" title={tn('Start with the {0} exercise you didn’t get to', 'Start with the {0} exercises you didn’t get to', left.ex.length)}
         subtitle={leftFrom(left) + (firstOpen ? ' · ' + t('then {0}', nameOf(firstOpen)) : '')} accessory="chevron"
-        onClick={() => { close(); startWithLeftovers(left, firstOpen ? firstOpen.ids : []) }} />
+        onClick={() => { close(); startWithLeftovers(left, firstOpen ? firstOpen.ids : [], withKind) }} />
     </div>}
     {sessions.length > 0 && <>
       <h4 className="sec">{t('Today')} · {t(DAYN[new Date(today + 'T12:00:00').getDay()])}</h4>
       <div className="list menu-list start-today" style={{ marginBottom: 14 }}>
         {sessions.map((s, i) => <Row key={s.ids.join('+')} icon={s.done ? 'checkCircle' : glyphOf(s.routines[0].emoji)}
-          iconTint={s.done ? 'var(--green)' : 'var(--acc)'} title={nameOf(s)}
-          subtitle={s.done ? t('Done today. Again?') : exCount(s.routines.reduce((n, r) => n + (r.ex || []).length, 0))}
+          iconTint={s.done ? 'var(--green)' : kinds ? kindColor(st, kindFor(s.ids)) : 'var(--acc)'} title={nameOf(s)}
+          subtitle={(kinds ? kindLabel(kindFor(s.ids)) + ' · ' : '') + (s.done ? t('Done today. Again?') : exCount(s.routines.reduce((n, r) => n + (r.ex || []).length, 0)))}
           accessory="chevron" className={!s.done && i === sessions.findIndex(x => !x.done) ? 'start-first' : ''}
           onClick={() => go(s.ids)} />)}
       </div>
@@ -91,12 +109,14 @@ function StartPicker({ close }) {
     {others.length > 0 && <>
       <h4 className="sec">{sessions.length ? t('Other routines') : t('Your routines')}</h4>
       <div className="list menu-list" style={{ marginBottom: 14 }}>
-        {others.map(r => <Row key={r.id} icon={glyphOf(r.emoji)} title={isFavRoutine(r) ? <><Icon name="starFill" className="fav-star" />{r.name}</> : r.name} subtitle={exCount((r.ex || []).length)}
+        {others.map(r => <Row key={r.id} icon={glyphOf(r.emoji)} iconTint={kinds ? kindColor(st, kindFor([r.id])) : undefined} title={isFavRoutine(r) ? <><Icon name="starFill" className="fav-star" />{r.name}</> : r.name}
+          subtitle={(kinds ? kindLabel(kindFor([r.id])) + ' · ' : '') + exCount((r.ex || []).length)}
           accessory="chevron" onClick={() => go([r.id])} />)}
       </div>
     </>}
     <div className="list menu-list" style={{ marginBottom: 14 }}>
-      <Row icon="shuffle" title={t('Freestyle workout (pick as you go)')} accessory="chevron" onClick={() => { close(); startFlow([]) }} />
+      <Row icon="shuffle" iconTint={kinds ? kindColor(st, kindNow) : undefined} title={t('Freestyle workout (pick as you go)')} subtitle={kinds ? kindLabel(kindNow) : undefined} accessory="chevron"
+        onClick={() => { close(); startFlow([], kinds ? { kind: kindNow } : {}) }} />
     </div>
     <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
   </>
@@ -117,18 +137,21 @@ function setsLine(entry, speedUnit) {
   return [body, warm ? t('warm-ups: {0}', String(warm)) : ''].filter(Boolean).join(' · ')
 }
 
-function Preview({ ids, close }) {
-  const st = useStore(s => s.S)
+function Preview({ ids, close, opts = {} }) {
+  const all = useStore(s => s.S)
+  // Built from the kind it will start as (lib/workout-kind.js), so the numbers are the ones you get.
+  const kind = opts.kind || startKind(all, ids)
+  const st = useMemo(() => kindView(all, kind), [all, kind])
   const built = useMemo(() => buildCombinedEntries(st, ids), [st, ids])
   const name = built.routines.length ? deriveSessionName(built.routines.map(r => r.name)) : t('Freestyle')
   const speedUnit = speedUnitOf(st)
-  const start = () => { close(); startFlow(built.routineIds) }
+  const start = () => { close(); startFlow(built.routineIds, opts) }
   const other = () => { close(); startPickerSheet() }
   return <>
     <div className="row between" style={{ gap: 12, marginBottom: 4 }}>
       <div style={{ minWidth: 0 }}>
         <h3 style={{ marginBottom: 2 }}>{name}</h3>
-        <div className="muted small">{exCount(built.entries.length)}</div>
+        <div className="muted small">{kindsOn(all) && <><KindTag kind={kind} /> · </>}{exCount(built.entries.length)}</div>
       </div>
       <MiniBodyMap routines={built.routines} body={st.body} />
     </div>
@@ -150,4 +173,4 @@ function Preview({ ids, close }) {
     <Button variant="ghost" className="dim" icon="swap" onClick={other}>{t('Choose a different workout')}</Button>
   </>
 }
-export const previewSheet = ids => ui().openSheet(close => <Preview ids={[].concat(ids || [])} close={close} />)
+export const previewSheet = (ids, opts = {}) => ui().openSheet(close => <Preview ids={[].concat(ids || [])} close={close} opts={opts} />)

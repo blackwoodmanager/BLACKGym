@@ -1,3 +1,5 @@
+import { kindsOn, routineKind, kindColor } from '../lib/workout-kind.js'
+import { KindTag } from '../components/KindTag.jsx'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
@@ -498,9 +500,11 @@ function Routines({ S, update, nav }) {
           if (!g.routines.length) return null
           const open = !g.folder || (openFolders[g.folder.toLowerCase()] ?? folderOpen(g.folder))
           const list = open && <div key={'l' + (g.fav ? '*' : g.folder)} className="list routine-list plan-routines" data-folder={g.folder || undefined} data-favs={g.fav || undefined}>{g.routines.map(r => {
+          // Home or gym (lib/workout-kind.js): a routine that says its kind shows it, colour, icon and word.
+          const kind = kindsOn(S) ? routineKind(r) : ''
           const row = <div key={r.id} className="item plan-routine" {...tappable(() => nav('/plan/r/' + r.id))}>
-            <span className="lrow-i"><Icon name={glyphOf(r.emoji)} /></span>
-            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{sub(r)}</div></div>
+            <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={kind ? { '--kind': kindColor(S, kind) } : undefined}><Icon name={glyphOf(r.emoji)} /></span>
+            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{kind && <><KindTag kind={kind} /> · </>}{sub(r)}</div></div>
             <MiniBodyMap routines={[r]} body={S.body} />
             <Icon name="chevronRight" className="chev" /></div>
           // Swipe (v1.3.11, Settings → Swipe actions): toward the start deletes with an Undo,
