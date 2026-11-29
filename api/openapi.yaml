@@ -6748,7 +6748,14 @@ components:
         restSec: { type: number, description: Default rest-timer seconds. }
         effort:
           oneOf: [{ type: string, enum: [none, rir, rpe] }, { type: 'null' }]
-        equipProfiles: { type: array, items: { type: object, additionalProperties: true } }
+        equipProfiles:
+          type: array
+          description: >-
+            The places you train at, each with its own equipment. A place may carry `kind` (`gym`,
+            the default, or `home`: the kind of the workouts started there) and `tint` (the colour
+            its kind shows in: acc, blue, green, orange, purple or pink). A scoped token reads them
+            like any setting and cannot change them: it sets a workout's `kind` on the workout itself.
+          items: { type: object, additionalProperties: true }
         settings:
           type: object
           description: >-
@@ -6916,6 +6923,22 @@ components:
             at most six in the app. Refs only; the bytes are behind `/api/media/{hash}`, and the
             server keeps every file any entry here names (the GC walks this list as it walks
             each custom exercise's `media`).
+        gym:
+          type: object
+          description: The place (equipment profile) it was done at, kept by id and by the name it had then. Absent with no places.
+          properties:
+            id: { type: string }
+            name: { type: string }
+        kind:
+          type: string
+          example: home
+          description: >-
+            Where it was done: `gym` or `home` (a plain word, so another kind can follow). Home and
+            gym workouts are kept apart in the app: their own colour, history and statistics, never
+            compared with each other. A snapshot taken when the session ran, so renaming or removing
+            the place later does not change it. Absent, the workout is the kind of its place
+            (`gym.id` → that equipment profile's `kind`), else `gym`. Writable with a token that
+            may change workouts.
         _ts: { type: number, description: 'When this workout was last edited after it was logged, ms, for merging two devices'' copies.' }
       additionalProperties: true
 
@@ -6930,6 +6953,12 @@ components:
           type: array
           description: Exercises with set/rep targets.
           items: { type: object, additionalProperties: true }
+        kind:
+          type: string
+          example: home
+          description: >-
+            The kind its workouts start as, `gym` or `home` (see Workout `kind`). Absent, a workout
+            started from it takes the kind of the place that is active then.
       additionalProperties: true
 
     BodyweightEntry:

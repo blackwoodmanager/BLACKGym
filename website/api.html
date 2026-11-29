@@ -8904,7 +8904,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">equipProfiles</span>
     <span class="p-type">object[]</span>
-    <span class="p-desc"></span>
+    <span class="p-desc">The places you train at, each with its own equipment. A place may carry <code>kind</code> (<code>gym</code>, the default, or <code>home</code>: the kind of the workouts started there) and <code>tint</code> (the colour its kind shows in: acc, blue, green, orange, purple or pink). A scoped token reads them like any setting and cannot change them: it sets a workout's <code>kind</code> on the workout itself.</span>
   </div>
   <div class="prow">
     <span class="p-name">settings</span>
@@ -9290,6 +9290,26 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc">Photos and videos attached to this workout (a progress photo, a form-check clip), at most six in the app. Refs only; the bytes are behind <code>/api/media/{hash}</code>, and the server keeps every file any entry here names (the GC walks this list as it walks each custom exercise's <code>media</code>).</span>
   </div>
   <div class="prow">
+    <span class="p-name">gym</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">The place (equipment profile) it was done at, kept by id and by the name it had then. Absent with no places.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">gym.id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">gym.name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">kind</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Where it was done: <code>gym</code> or <code>home</code> (a plain word, so another kind can follow). Home and gym workouts are kept apart in the app: their own colour, history and statistics, never compared with each other. A snapshot taken when the session ran, so renaming or removing the place later does not change it. Absent, the workout is the kind of its place (<code>gym.id</code> → that equipment profile's <code>kind</code>), else <code>gym</code>. Writable with a token that may change workouts.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">_ts</span>
     <span class="p-type">number</span>
     <span class="p-desc">When this workout was last edited after it was logged, ms, for merging two devices' copies.</span>
@@ -9326,6 +9346,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">ex</span>
     <span class="p-type">object[]</span>
     <span class="p-desc">Exercises with set/rep targets.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">kind</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The kind its workouts start as, <code>gym</code> or <code>home</code> (see Workout <code>kind</code>). Absent, a workout started from it takes the kind of the place that is active then.</span>
   </div>
 </div>
   </div>

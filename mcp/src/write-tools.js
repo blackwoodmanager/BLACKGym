@@ -49,6 +49,7 @@ const inputOf = p => ({
   durationMin: p.duration_min,
   name: p.name,
   note: p.note,
+  kind: p.kind,
   unit: p.unit,
   speedUnit: p.speed_unit,
   exercises: (p.exercises || []).map(ex => ({
@@ -73,6 +74,7 @@ function viewOf(w, S, resolved, speedUnit = speedUnitOf(S)) {
     unit: S.unit === 'lb' ? 'lb' : 'kg',
     volume: w.vol,
     ...(w.note ? { note: w.note } : {}),
+    ...(w.kind ? { kind: w.kind } : {}),
     prs: (w.prs || []).map(id => resolved.resolved.find(r => r.id === id)?.name || id),
     exercises: w.entries.map(e => {
       const v = entryView(e, withCustoms, speedUnit)
@@ -141,6 +143,7 @@ export const logWorkout = {
     duration_min: z.number().min(1).max(LOG_LIMITS.maxDurationMin).optional().describe('How long the session took, in minutes, if known.'),
     name: z.string().max(80).optional().describe('A name for the session, e.g. "Arms" or "Push day". Defaults to "Workout".'),
     note: z.string().max(500).optional().describe('A note on the whole session.'),
+    kind: z.enum(['gym', 'home']).optional().describe('Where it was done: "home" for a home workout, "gym" for the gym. The app keeps the two apart (their own colour, history and stats), so pass it when the user says where they trained. Left out, the workout counts as gym.'),
     unit: z.enum(['kg', 'lb']).optional().describe('The unit the user gave weights in; defaults to the profile\'s. Converted when it differs.'),
     speed_unit: z.enum(['kmh', 'mph']).optional().describe('The unit cardio speeds (and distances: km or mi) are given in; defaults to the profile\'s.'),
     exercises: z.array(z.object({

@@ -68,3 +68,32 @@ test('text and folding by the rules', () => {
   assert.ok(f.every(l => Buffer.byteLength(l) <= 75));
   assert.equal(f.map((l, i) => (i ? l.slice(1) : l)).join(''), long);
 });
+
+// Home and gym workouts (frontend/src/lib/workout-kind.js): a calendar has no colour of ours, so
+// a home session says so in its title; a gym one, the usual case, stays as it was.
+test('a home workout and a home routine say Home in the title, a gym one says nothing', () => {
+  const at = (id, d, h, extra) => ({ id, d, name: 'Push-ups', start: Date.parse(`${d}T${h}:00:00Z`), end: Date.parse(`${d}T${h}:30:00Z`), entries: [], ...extra });
+  const K = {
+    ...S,
+    equipProfiles: [{ id: 'h1', name: 'Flat', kind: 'home' }, { id: 'g1', name: 'Big gym' }],
+    routines: [{ id: 'a', name: 'Push, heavy', ex: [] }, { id: 'b', name: 'Bars', kind: 'home', ex: [] }, { id: 'c', name: 'Legs', kind: 'gym', ex: [] }],
+    workouts: [
+      at('k1', '2026-11-01', '08', { kind: 'home' }),
+      at('k2', '2026-11-02', '08', { gym: { id: 'h1', name: 'Flat' } }),
+      at('k3', '2026-11-03', '08', { gym: { id: 'g1', name: 'Big gym' } }),
+      at('k4', '2026-11-03', '18', {}),
+      at('k5', '2026-11-04', '08', { kind: 'gym', gym: { id: 'h1', name: 'Flat' } }),
+    ],
+  };
+  const ev = events(buildIcs(K, { uid: 'u1', now: NOW, tz: 'UTC', done: true }));
+  const title = id => ev.find(e => e.UID.startsWith('done-' + id + '-')).SUMMARY;
+  assert.equal(title('k1'), '✓ Home: Push-ups');
+  assert.equal(title('k2'), '✓ Home: Push-ups');
+  assert.equal(title('k3'), '✓ Push-ups');
+  assert.equal(title('k4'), '✓ Push-ups');
+  assert.equal(title('k5'), '✓ Push-ups');          // its own kind beats the place's
+  const plan = ev.filter(e => e.UID.startsWith('plan-')).map(e => e.SUMMARY);
+  assert.ok(plan.includes('Home: Bars'));
+  assert.ok(plan.includes('Legs'));
+  assert.ok(!plan.some(s => /Gym:/.test(s)));
+});
