@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t, tn } from '../lib/i18n.js'
+import { t } from '../lib/i18n.js'
 import { fmtDate } from '../lib/format.js'
 import { kindReview, applyKindReview, KIND_HOME } from '../lib/workout-kind.js'
 import { stampWorkout } from '../lib/sync-merge.js'
@@ -27,7 +27,7 @@ function Review({ close }) {
     const homeRoutines = asked.routines.filter(r => !off.has('r' + r.id)).map(r => r.id)
     update(s => { applyKindReview(s, { home, homeRoutines }, stampWorkout) })
     close()
-    useUI.getState().toast(tn('{0} home workout marked.', '{0} home workouts marked.', home.length))
+    useUI.getState().toast(t('Marked as home: {0}', String(home.length + homeRoutines.length)))
   }
   return <div className="kind-review">
     <h3 style={{ marginBottom: 2 }}>{t('Home workouts')}</h3>
@@ -58,7 +58,7 @@ export function KindReviewCard({ S }) {
   if (!n || later) return null
   return <div className="card" data-kind-review>
     <CardHead icon="house" title={t('Home workouts')} />
-    <div className="small muted" style={{ marginBottom: 10 }}><KindTag kind={KIND_HOME} word={false} /> {tn('{0} entry looks like a home workout. Keep home apart from the gym?', '{0} entries look like home workouts. Keep home apart from the gym?', n)}</div>
+    <div className="small muted" style={{ marginBottom: 10 }}><KindTag kind={KIND_HOME} word={false} /> {t('Look like home workouts: {0}. Keep home apart from the gym?', String(n))}</div>
     <div className="row" style={{ gap: 8 }}>
       <Button size="sm" variant="tinted" onClick={kindReviewSheet}>{t('Review')}</Button>
       <Button size="sm" variant="ghost" className="dim" onClick={() => { later = true; bump(x => x + 1) }}>{t('Not now')}</Button>

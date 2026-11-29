@@ -62,7 +62,7 @@ describe('Stats, home and gym apart', () => {
 
   it('Home is its own set, led by reps, and a push-up never reads 0 kg', async () => {
     await mount()
-    await pick('Home')
+    await pick('At home')
     expect(host.querySelector('[data-stats-scope]').dataset.statsScope).toBe('home')
     const card = host.querySelector('[data-home-overview]')
     expect(card).not.toBe(null)

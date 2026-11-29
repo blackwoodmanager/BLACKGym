@@ -2034,7 +2034,7 @@ function EquipmentCard({ S, update }) {
     <Row icon="plus" iconTint="var(--acc)" title={t('Add equipment profile')} accessory="chevron" onClick={() => equipmentProfileSheet(null)} />
     {/* Home workouts apart from the gym's (lib/workout-kind.js): a home place in one tap. */}
     {!hasHomePlace(S) && <Row icon="house" iconTint="var(--kind-home)" title={t('Add a place for home')} subtitle={t('Home workouts get their own colour, history and stats.')} accessory="chevron"
-      onClick={() => { update(s => { addHomePlace(s, { home: t('Home'), gym: t('Gym') }) }); toast(t('Home added. Pick it when you start a workout there.')) }} />}
+      onClick={() => { update(s => { addHomePlace(s, { home: t('At home'), gym: t('Gym') }) }); toast(t('Home added. Pick it when you start a workout there.')) }} />}
   </Section>
   {!profiles.length && <p className="sect-f">{t('Train in more than one place? Add a profile for each gym and each keeps its own plates, dumbbells and bars.')}</p>}
   </>

@@ -7,7 +7,7 @@ import Icon from './Icon.jsx'
 import { Segmented } from './ui.jsx'
 
 /** The word for a kind; a kind the app does not know yet goes by its own name. */
-export const kindLabel = kind => (kind === KIND_HOME ? t('Home') : kind === KIND_GYM ? t('Gym') : kind === SCOPE_ALL ? t('All') : String(kind || ''))
+export const kindLabel = kind => (kind === KIND_HOME ? t('At home') : kind === KIND_GYM ? t('Gym') : kind === SCOPE_ALL ? t('All') : String(kind || ''))
 
 const TINT_NAMES = { acc: 'Accent', blue: 'Blue', green: 'Green', orange: 'Orange', purple: 'Purple', pink: 'Pink' }
 /** A place's colour by name, for a screen reader and the tooltip. */
