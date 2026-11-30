@@ -5,7 +5,8 @@ import { t, tn } from '../lib/i18n.js'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { Segmented } from './ui.jsx'
 import { dayNoteOf, dayNoteLine } from '../lib/day-notes.js'
-import { kindsOn, kindsByDay, kindColor } from '../lib/workout-kind.js'
+import { kindsOn, kindOf, kindColor, KINDS, KIND_GYM } from '../lib/workout-kind.js'
+import { activityDays, levelScale } from '../lib/heatmap-days.js'
 import { kindLabel, KindLegend } from './KindTag.jsx'
 
 const normalizeMetric = value => value === 'vol' ? 'vol' : 'time'
@@ -22,33 +23,34 @@ export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChan
   useEffect(() => { if (wrapRef.current) wrapRef.current.scrollLeft = wrapRef.current.scrollWidth }, [])
 
   const metric = normalizeMetric(selectedMetric ?? localMetric)
-  const metricValue = counts ? 'n' : metric === 'vol' ? 'vol' : 'min'
   const changeMetric = value => {
     const next = normalizeMetric(value)
     if (selectedMetric == null) setLocalMetric(next)
     onMetricChange?.(next)
   }
 
-  const agg = {}
-  if (counts) {
-    for (const [day, n] of Object.entries(counts)) if (n > 0) agg[day] = { n }
-  } else (S.workouts || []).forEach(w => {
-    const day = workoutDay(w)
-    if (!day) return
-    const a = agg[day] = agg[day] || { n: 0, vol: 0, min: 0 }
-    a.n++
-    // Recounted from the sets (sessionVolume), so units, per-side and the warm-up switch apply.
-    a.vol += sessionVolume(w, S)
-    a.min += Math.max(0, Math.round(workoutDuration(w) / 60000))
-  })
   // Home and gym in their own colours (lib/workout-kind.js), once both are in use: a day with
-  // both is split in two, and its tooltip names the kinds.
+  // both is split in two, and its tooltip names the kinds. Each kind is shaded on its own scale
+  // (lib/heatmap-days.js), so a home day is never measured against a gym day.
   const kinds = !counts && kindsOn(S)
-  const dayKinds = kinds ? kindsByDay(S, workoutDay) : null
-  const values = Object.values(agg).map(a => a[metricValue]).filter(v => v > 0).sort((a, b) => a - b)
-  const q = p => (values.length ? values[Math.min(values.length - 1, Math.floor(p * values.length))] : 0)
-  const t1 = q(0.25), t2 = q(0.5), t3 = q(0.75)
-  const level = a => !a ? 0 : !a[metricValue] ? 1 : a[metricValue] >= t3 ? 4 : a[metricValue] >= t2 ? 3 : a[metricValue] >= t1 ? 2 : 1
+  let agg, level
+  if (counts) {
+    agg = {}
+    for (const [day, n] of Object.entries(counts)) if (n > 0) agg[day] = { n }
+    const scale = levelScale(Object.values(agg).map(a => a.n))
+    level = a => (!a ? 0 : scale(a.n))
+  } else {
+    agg = activityDays(S.workouts, {
+      dayOf: workoutDay, metric, order: KINDS,
+      kindOf: kinds ? w => kindOf(w, S) : null,
+      // Recounted from the sets (sessionVolume), so units, per-side and the warm-up switch apply.
+      volumeOf: w => sessionVolume(w, S),
+      minutesOf: w => Math.round(workoutDuration(w) / 60000),
+    })
+    level = a => (!a ? 0 : a.level)
+  }
+  // A home day's tooltip has no load: a push-up is not "0 kg".
+  const volLine = (a, ks) => (counters || (ks && !ks.includes(KIND_GYM) && !(a.vol > 0)) ? '' : ' · ' + fmtVol(a.vol, S.unit))
 
   const today = new Date(); today.setHours(12, 0, 0, 0)
   const ws = weekStartOf(S)
@@ -76,11 +78,11 @@ export default function Heatmap({ S, onDay, metric: selectedMetric, onMetricChan
       // A day off with a note (#261): outlined, its note in the tooltip, and tappable like a
       // trained day so the note can be read (and changed) on a phone too.
       const note = !counts && !a && dayNoteOf(S, key)
-      const ks = a && dayKinds ? dayKinds[key] : null
+      const ks = a && kinds && a.kinds?.length ? a.kinds : null
       const cls = 'hm-c l' + level(a) + (ks && ks.length > 1 ? ' two' : '') + (note ? ' noted' : '') + (key === todayISO() ? ' today' : '') + (day > today ? ' future' : '')
       cells.push(<div key={d} className={cls} data-kind={ks ? ks.join(' ') : undefined}
         style={ks ? { '--kind': kindColor(S, ks[0]), ...(ks[1] ? { '--kind-2': kindColor(S, ks[1]) } : {}) } : undefined}
-        title={key + (ks ? ` · ${ks.map(kindLabel).join(', ')}` : '') + (a && counts ? ` · ${countLabel ? countLabel(a.n) : a.n}` : a ? ` · ${tn('{0} workout', '{0} workouts', a.n)} · ${t('{0} min', a.min)}${counters ? '' : ' · ' + fmtVol(a.vol, S.unit)}` : note ? ` · ${dayNoteLine(note, t)}` : '')}
+        title={key + (ks ? ` · ${ks.map(kindLabel).join(', ')}` : '') + (a && counts ? ` · ${countLabel ? countLabel(a.n) : a.n}` : a ? ` · ${tn('{0} workout', '{0} workouts', a.n)} · ${t('{0} min', a.min)}${volLine(a, ks)}` : note ? ` · ${dayNoteLine(note, t)}` : '')}
         {...tappable(a || note ? () => onDay?.(key) : undefined)} />)
     }
     cols.push(<div key={wk} className="hm-col">{cells}</div>)

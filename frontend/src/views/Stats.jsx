@@ -581,8 +581,9 @@ export function StatsIndex({ sections }) {
 
 // Home and gym apart (lib/stats-scope.js): Gym and Home are each the whole of Stats over that
 // kind's workouts only, All is the counters and nothing that weighs one kind against the other.
-// The scope is applied here, once, so no card below can read the other kind. With one kind in
-// use there is no switch and Stats is what it always was.
+// The scope is applied here, once, so no card below can read the other kind. The one exception
+// is the activity map, a calendar of the days trained: it shows both kinds in their colours, each
+// shaded on its own scale. With one kind in use there is no switch and Stats is what it always was.
 export default function Stats() {
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
   const all = countedS(useStore(s => s.S))
@@ -1041,11 +1042,13 @@ function StatsBody({ S, all, scope, scopeBar }) {
     <div className="card">
       <SeasonDeco spot="stats-heatmap" />
       <h2>{t('Activity (last 12 months)')}</h2>
+      {/* Every day trained, home and gym each in its colour, whichever scope is open: the map is
+          a calendar, not a measure, and each kind is shaded on its own scale (lib/heatmap-days.js). */}
       <Heatmap
-        S={S}
+        S={all}
         metric={S.heatmapMetric === 'vol' ? 'vol' : 'time'}
         onMetricChange={metric => useStore.getState().update(s => { s.heatmapMetric = metric })}
-        onDay={iso => { const ws = workouts.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }}
+        onDay={iso => { const ws = all.workouts.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }}
       />
     </div>
 

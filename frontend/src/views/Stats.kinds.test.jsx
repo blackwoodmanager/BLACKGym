@@ -60,6 +60,20 @@ describe('Stats, home and gym apart', () => {
     expect(host.textContent).not.toContain('Home push-ups')
   })
 
+  it('the activity map shows the home days too, in their own colour, on Gym and on Home', async () => {
+    const cell = d => [...host.querySelectorAll('.hm-grid .hm-c')].find(c => (c.getAttribute('title') || '').startsWith(d))
+    await mount()
+    expect(cell(day(3)).dataset.kind).toBe('home')
+    expect(cell(day(2)).dataset.kind).toBe('home')
+    expect(cell(day(5)).dataset.kind).toBe('gym')
+    expect(cell(day(3)).classList.contains('l0')).toBe(false)
+    expect(cell(day(3)).getAttribute('title')).not.toMatch(/\b0 kg/)
+    expect(host.querySelector('[data-kind-legend]')).not.toBe(null)
+    await pick('At home')
+    expect(cell(day(9)).dataset.kind).toBe('gym')
+    expect(cell(day(2)).dataset.kind).toBe('home')
+  })
+
   it('Home is its own set, led by reps, and a push-up never reads 0 kg', async () => {
     await mount()
     await pick('At home')
