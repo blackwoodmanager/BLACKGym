@@ -37,6 +37,9 @@ import RecoveryHint from '../components/RecoveryHint.jsx'
 import { FastingLine } from '../components/SisterApps.jsx'
 import { ChallengesCard } from '../components/Challenges.jsx'
 import { isOn, checkInOnHome } from '../lib/modules.js'
+import { kindsOn, kindsByDay, kindColor, startKind, currentKind, kindOf } from '../lib/workout-kind.js'
+import { KindTag, kindLabel } from '../components/KindTag.jsx'
+import { KindReviewCard } from '../components/KindReview.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
@@ -78,6 +81,12 @@ export default function Home() {
   const queueIds = queueOf(S)?.ids || []
   const coveredToday = id => !queueIds.includes(id) && loggedToday.some(w => (Array.isArray(w.routineIds) ? w.routineIds : [w.routineId]).includes(id))
   const doneToday = (todayRoutines.every(r => coveredToday(r.id)) && loggedToday.at(-1)) || null
+  // Home and gym in their own colours (lib/workout-kind.js), once both are in use: a trained
+  // day's dot takes its kind's colour, and a day with both shows both.
+  const kinds = kindsOn(S)
+  const dayKinds = useMemo(() => (kinds ? kindsByDay(S) : null), [kinds, S.workouts, S.equipProfiles]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's row says its kind: the running session's, the one logged, else the one it would start as.
+  const todayKind = S.active ? currentKind(S) : doneToday ? kindOf(doneToday, S) : startKind(S, effectiveRoutineIds(S, todayISO()))
   const strip = []
   for (let i = 0; i < 7; i++) {
     const d = new Date(wkStart); d.setDate(wkStart.getDate() + i)
@@ -85,8 +94,11 @@ export default function Home() {
     const eff = effectiveRoutineIds(S, iso).length > 0, ovr = S.dayPlan[iso] !== undefined, done = doneDays.has(iso)
     // A day off with a note (#261) reads as excused, not as a plan that went by.
     const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : ovr && eff ? ' ovr' : eff ? ' plan' : ''
-    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => dayOverrideSheet(iso))}>
-      <div className="lbl">{t(DAYS[d.getDay()])}</div><div className="num">{d.getDate()}</div><div className={'dot' + dot} /></div>)
+    const ks = done && dayKinds ? dayKinds[iso] : null
+    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} data-kinds={ks ? ks.join(' ') : undefined} title={ks ? ks.map(kindLabel).join(', ') : undefined} {...tappable(() => dayOverrideSheet(iso))}>
+      <div className="lbl">{t(DAYS[d.getDay()])}</div><div className="num">{d.getDate()}</div>
+      {ks ? <div className="wday-kinds">{ks.map(k => <div key={k} className={'dot' + dot} style={{ background: kindColor(S, k) }} />)}<span className="vh">{ks.map(kindLabel).join(', ')}</span></div>
+        : <div className={'dot' + dot} />}</div>)
   }
   const wkEnd = new Date(wkStart); wkEnd.setDate(wkStart.getDate() + 6)
   const wkLabel = weekOffset === 0 ? t('This week') : `${wkStart.getDate()} ${wkStart.toLocaleDateString(dateLocale(), { month: 'short' })} – ${wkEnd.getDate()} ${wkEnd.toLocaleDateString(dateLocale(), { month: 'short' })}`
@@ -172,11 +184,11 @@ export default function Home() {
         const name = deriveSessionName(x.routines.map(r => r.name))
         return <div key={x.ids.join('+')} className="today-row today-split" data-tour={i ? undefined : 'today'} {...tappable(() => startOrPreview(x.ids))}>
           <div className="row" style={{ gap: 9, minWidth: 0 }}>
-            <span className="lrow-i" style={{ background: x.done ? 'var(--surface-3)' : 'var(--acc)' }}>
+            <span className="lrow-i" style={{ background: x.done ? 'var(--surface-3)' : kinds ? kindColor(S, startKind(S, x.ids)) : 'var(--acc)' }}>
               <Icon name={x.done ? 'checkCircle' : glyphOf(x.routines[0].emoji)} style={x.done ? { color: 'var(--green)' } : undefined} />
             </span>
             <div style={{ minWidth: 0 }}>
-              <div className="lbl2">{t('Today')} · {t('{0} of {1}', String(i + 1), String(apartSessions.length))}</div>
+              <div className="lbl2">{t('Today')} · {t('{0} of {1}', String(i + 1), String(apartSessions.length))}{kinds && <> · <KindTag kind={startKind(S, x.ids)} /></>}</div>
               <div className="ttl">{x.done ? t('{0} (done)', name) : name}</div>
             </div>
           </div>
@@ -185,14 +197,14 @@ export default function Home() {
         </div>
       }) : <div className="today-row" data-tour="today" {...tappable(onToday)}>
         <div className="row" style={{ gap: 9, minWidth: 0 }}>
-          <span className="lrow-i" style={{ background: S.active ? 'var(--orange)' : doneToday ? 'var(--surface-3)' : routine ? 'var(--acc)' : 'var(--surface-3)',
+          <span className="lrow-i" style={{ background: S.active ? 'var(--orange)' : doneToday ? 'var(--surface-3)' : routine ? (kinds ? kindColor(S, todayKind) : 'var(--acc)') : 'var(--surface-3)',
             // the rest day's moon on the grey square: white on #e3e3e8 vanished in the light theme
             ...(!S.active && !doneToday && !routine ? { color: 'var(--label-2)' } : {}) }}>
             <Icon name={S.active ? (editingSaved ? 'pencil' : 'play') : doneToday ? 'checkCircle' : routine ? glyphOf(routine.emoji) : 'moon'}
               style={doneToday && !S.active ? { color: 'var(--green)' } : undefined} />
           </span>
           <div style={{ minWidth: 0 }}>
-            <div className="lbl2">{t('Today')}</div>
+            <div className="lbl2">{t('Today')}{kinds && (S.active || doneToday || routine) && <> · <KindTag kind={todayKind} /></>}</div>
             <div className="ttl">{S.active ? (editingSaved ? S.active.name : t('{0} (in progress)', S.active.name))
               : doneToday ? (doneToday.name ? t('{0} (done)', doneToday.name) : t('Workout done'))
               : routine ? todayName : t('Rest day')}{todayOvr && routine && !doneToday ? ' · ' + t('rescheduled') : ''}</div>
@@ -221,6 +233,8 @@ export default function Home() {
     </div>
 
     {/* Monday: Your week; the 1st: Your month (lib/recap.js). Off in Settings → Look & Home. */}
+    {/* Old workouts that look like home ones (lib/workout-kind.js): asked once, never changed unasked. */}
+    <KindReviewCard S={S} />
     <RecapHomeCard S={S} />
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}

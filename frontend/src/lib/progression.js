@@ -22,6 +22,7 @@ import { isWarmupRow, isSideSet, syncSideAggregate, makeSideSet } from './workou
 import { normalizeRepRange } from './rep-range.js'
 import { nextRung } from './ladders.js'
 import { gymSplitView } from './gym-split.js'
+import { currentKindView } from './workout-kind.js'
 import { isPyramid } from './pyramid.js'
 import { backoffAt } from './backoff.js'
 import { ownedWeightsFor, ownedKindFor, ownedUp, ownedDeload, ownedAround } from './dumbbells.js'
@@ -527,7 +528,8 @@ export function densityRestOf(S, cfg) {
 export function nextPrescription(S, cfg, routine) {
   // An exercise kept per gym (#988, lib/gym-split.js) progresses from this gym's (or brand's)
   // sessions only: 15 kg on one cable stack says nothing about the next weight on another.
-  S = gymSplitView(S, cfg?.id)
+  // The same for home and gym (lib/workout-kind.js): each kind progresses from its own sessions.
+  S = gymSplitView(currentKindView(S), cfg?.id)
   const mode = modeOf(cfg)
   const policy = policyFor(cfg, routine, mode, profileRule(S))
   const unit = S.unit || 'kg'

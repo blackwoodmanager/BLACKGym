@@ -30,6 +30,7 @@ const workRowsForMode = (entry = {}, mode = 'reps') => {
 import { t } from './i18n-core.js'
 import { isoRun, ltrRun } from './bidi.js'
 import { gymSplitView } from './gym-split.js'
+import { currentKindView } from './workout-kind.js'
 import { queueNext, pinState, queueLiveOn } from './queue.js'
 import { isPyramid, pyramidLabel, pyramidTargetAt, pyramidWeightAt, PYRAMID_MAX } from './pyramid.js'
 
@@ -464,8 +465,9 @@ export const lastAcrossRoutines = S => S?.lastFrom === 'any'
  * means → Any workout" (lastAcrossRoutines) the routine is ignored and the newest session wins.
  */
 export function lastEntryFor(S, exId, rid) {
+  // Home and gym are two histories (lib/workout-kind.js): only the sessions of the kind in force.
   // An exercise kept per gym (#988, lib/gym-split.js) reads only this gym's (or brand's) sessions.
-  S = gymSplitView(S, exId)
+  S = gymSplitView(currentKindView(S), exId)
   if (rid && !lastAcrossRoutines(S)) {
     const own = lastEntryIn(S, exId, rid)
     if (own) return own

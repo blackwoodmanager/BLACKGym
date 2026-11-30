@@ -24,6 +24,7 @@ import { buildSessionEntries, startsFromLast } from '../../frontend/src/lib/sess
 import { programmesOf, programmeStatus, programmeRoutineIds } from '../../frontend/src/lib/programmes.js'
 import { readingsOf, dailyModeOf } from '../../frontend/src/lib/weigh-ins.js'
 import { setVideosOf, setVideoCount } from '../../frontend/src/lib/set-videos.js'
+import { kindOf, kindsIn } from '../../frontend/src/lib/workout-kind.js'
 
 /* ---------- helpers ---------- */
 
@@ -276,13 +277,14 @@ export const getWeekPlan = {
 /** list_workouts — newest-first summary of recent sessions. */
 export const listWorkouts = {
   name: 'list_workouts',
-  description: 'List recent finished workouts, newest first. Each item summarises the date, exercise count, sets done / planned, total volume (in the user\'s unit), duration and whether PRs were set. Use this before drilling into a specific date with get_workout.',
+  description: 'List recent finished workouts, newest first. Each item summarises the date, exercise count, sets done / planned, total volume (in the user\'s unit), duration, whether PRs were set, and its kind (gym or home). Use this before drilling into a specific date with get_workout.',
   schema: {
     from: isoDate().optional().describe('Inclusive start date YYYY-MM-DD. Defaults to no lower bound (list most recent).'),
     to: isoDate().optional().describe('Inclusive end date YYYY-MM-DD. Defaults to today.'),
-    limit: z.number().int().min(1).max(200).optional().describe('Max items to return. Defaults to 25.')
+    limit: z.number().int().min(1).max(200).optional().describe('Max items to return. Defaults to 25.'),
+    kind: z.enum(['gym', 'home']).optional().describe('Only workouts of this kind. Home and gym workouts are kept apart: never compare the volume, records or progress of one kind with the other.')
   },
-  handler: ({ from, to, limit }) => {
+  handler: ({ from, to, limit, kind }) => {
     const S = getState()
     if (!S) return noState()
     const lim = Math.min(Math.max(limit || 25, 1), 200)
@@ -293,6 +295,7 @@ export const listWorkouts = {
     const matching = all.filter(w => {
       if (from && w.d < from) return false
       if (w.d > hi) return false
+      if (kind && kindOf(w, S) !== kind) return false
       return true
     })
     const filtered = matching.slice(0, lim)
@@ -304,6 +307,8 @@ export const listWorkouts = {
       // because 25 rows and a total of 340 say nothing about the 40 in March.
       total_count: all.length,
       matching_count: matching.length,
+      // How many workouts of each kind there are in all (gym, home): two separate histories.
+      kinds: Object.fromEntries(kindsIn(S).map(k => [k, all.filter(w => kindOf(w, S) === k).length])),
       returned_count: filtered.length,
       truncated: filtered.length < matching.length,
       workouts: filtered.map(w => ({
@@ -324,7 +329,9 @@ export const listWorkouts = {
         prs: (w.prs || []).length,
         bodyweight_at_workout: w.bw || null,
         // The gym (equipment profile) it was done at, since 1.4.4; null before, or with no gyms.
-        gym: gymOf(w)
+        gym: gymOf(w),
+        // "gym" or "home": the workout's own kind, else its place's, else gym.
+        kind: kindOf(w, S)
       }))
     }
   }
@@ -380,6 +387,7 @@ export const getWorkout = {
       unit: S.unit || 'kg',
       bodyweight_at_workout: w.bw || null,
       gym: gymOf(w),
+      kind: kindOf(w, S),
       volume: workoutVolume(w),
       sets_done: setsDone(w),
       sets_planned: setUnitsTotal(w.entries),

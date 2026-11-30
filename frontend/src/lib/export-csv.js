@@ -22,11 +22,15 @@ import { workoutDay } from './history.js'
 import { setNoteOf } from './set-notes.js'
 import { setTagCell } from './set-tags.js'
 import { hasLevel } from './incline.js'
+import { kindOf } from './workout-kind.js'
 
 export const WORKOUT_COLUMNS = [
   'date', 'start_time', 'end_time', 'workout', 'workout_note', 'exercise', 'exercise_id', 'body_part',
   'superset_id', 'set', 'set_type', 'side', 'weight', 'unit', 'reps', 'rpe', 'rir', 'distance_km',
   'seconds', 'incline', 'resistance_level', 'note', 'set_note', 'tempo', 'bands', 'set_color',
+  // Home or gym, and the place by name (lib/workout-kind.js): last, so a file from before them
+  // reads exactly as it did.
+  'kind', 'place',
 ]
 
 /** One CSV field, RFC 4180: quoted when it holds a comma, a quote or a line break. */
@@ -97,6 +101,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
     // Superset tags are random ids; in a spreadsheet 1, 2, 3 per workout reads better and says the same.
     const groups = new Map()
     const head = [day, stamp(w.start), w.end > w.start ? stamp(w.end) : '', w.name || '', w.note || '']
+    const where = [kindOf(w, S), (w.gym && typeof w.gym === 'object' && String(w.gym.name || '').trim()) || '']
     for (const e of w.entries || []) {
       const { ex, name } = exerciseFor(S, e.id)
       if (e.sg && !groups.has(e.sg)) groups.set(e.sg, groups.size + 1)
@@ -108,7 +113,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       // The bands a set was done with (lib/bands.js), by name: "Red + Yellow"; blank without any.
       // The set's colour tag (lib/set-tags.js) on every row of that set, drops and sides too.
       let tagNow = ''
-      const push = (cells, setNote = '', tempo = '', bands = '') => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow]); noteLeft = '' }
+      const push = (cells, setNote = '', tempo = '', bands = '') => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, ...where]); noteLeft = '' }
       const cardio = s => !(s.r > 0) && (s.min > 0 || s.speed > 0)
       for (const s of e.sets || []) {
         if (!hasCompletedWork(s)) continue

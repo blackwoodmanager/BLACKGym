@@ -13,6 +13,9 @@ import { formulaOf, FORMULA_NAMES } from '../lib/onerm.js'
 import { copyText } from '../lib/clipboard.js'
 import { useUI } from '../store/useUI.js'
 import { activeGym, gymLabel, switchGym } from '../lib/gym-inventory.js'
+import { kindsOn, kindIcon, kindColor, placeKind } from '../lib/workout-kind.js'
+import { hasHomePlace, addHomePlace } from '../lib/kind-places.js'
+import { kindLabel } from '../components/KindTag.jsx'
 import { startTour, TUTORIALS, TUTORIAL_COPY, tutorialDone } from '../lib/tour.js'
 import { ACCENTS, ACCENT_NAMES, todayISO, localTZ, weekStartOf, MONDAY, SUNDAY, fmtPlate } from '../lib/format.js'
 import { inventoryFor, ownsPlates } from '../lib/plates.js'
@@ -2022,13 +2025,16 @@ function EquipmentCard({ S, update }) {
       <Switch checked={!!S.equipFilterOn} onChange={v => update(s => { s.equipFilterOn = v })} />
     </Row>}
     {profiles.map(p => (
-      <Row key={p.id} icon="house" iconTint="var(--teal)" title={p.name}
-        subtitle={profileLine(p)} accessory="chevron"
+      <Row key={p.id} icon={kindsOn(S) ? kindIcon(placeKind(p)) : 'house'} iconTint={kindsOn(S) ? kindColor(S, placeKind(p)) : 'var(--teal)'} title={p.name}
+        subtitle={(kindsOn(S) ? kindLabel(placeKind(p)) + ' · ' : '') + profileLine(p)} accessory="chevron"
         onClick={() => equipmentProfileSheet(p)}>
         <button className="iconbtn" aria-label={t('Delete {0}', said(p.name))} onClick={ev => { ev.stopPropagation(); remove(p) }}><Icon name="trash" /></button>
       </Row>
     ))}
     <Row icon="plus" iconTint="var(--acc)" title={t('Add equipment profile')} accessory="chevron" onClick={() => equipmentProfileSheet(null)} />
+    {/* Home workouts apart from the gym's (lib/workout-kind.js): a home place in one tap. */}
+    {!hasHomePlace(S) && <Row icon="house" iconTint="var(--kind-home)" title={t('Add a place for home')} subtitle={t('Home workouts get their own colour, history and stats.')} accessory="chevron"
+      onClick={() => { update(s => { addHomePlace(s, { home: t('At home'), gym: t('Gym') }) }); toast(t('Home added. Pick it when you start a workout there.')) }} />}
   </Section>
   {!profiles.length && <p className="sect-f">{t('Train in more than one place? Add a profile for each gym and each keeps its own plates, dumbbells and bars.')}</p>}
   </>

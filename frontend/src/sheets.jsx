@@ -10,7 +10,7 @@ import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, equipme
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V, kitOf, knownKit } from './lib/equipment.js'
 import { MACHINE_EQ, profileMachines, machinesOf, machineFields, machinesSummary } from './lib/machine-kinds.js'
 import { machinePickerSheet, NotHereButton } from './components/MachinePicker.jsx'
-import { activeGym, gymsOf, gymLabel, copyInventory, gymHasStack } from './lib/gym-inventory.js'
+import { activeGym, gymsOf, gymLabel, copyInventory, gymHasStack, switchGym } from './lib/gym-inventory.js'
 import { autoGymHere } from './lib/gym-auto.js'
 import { withDayApart } from './lib/day-sessions.js'
 import { isoRun } from './lib/bidi.js'
@@ -62,6 +62,8 @@ import { sameMuscleFirst, swapMuscleOf } from './lib/similar-exercises.js'
 import { suggestedSubstitutes, relatedSubstitutes } from './lib/exercise-substitutes.js'
 import { backupSuggestions } from './lib/backup-suggestions.js'
 import { refusalsFor, markUsed } from './lib/session-targets.js'
+import { kindView, currentKindView, startKind, kindsOn, cleanKind, kindOf, placeOfKind, kindIcon, kindColor, kindsByDay, kindsIn, placeKind, cleanTint, TINTS, KINDS, KIND_GYM } from './lib/workout-kind.js'
+import { kindLabel, KindTag, KindSwitch, tintName } from './components/KindTag.jsx'
 import { isGymSplit, brandAt, withExGym, currentGymId, cleanBrand, BRAND_MAX, placesOf, onlyPlace } from './lib/gym-split.js'
 import { exerciseMuscleSnapshot, loadOfWorkouts, MUSCLES, MUSCLE_NAME, muscleWeightsOf, muscleGroupsOf, hasExplicitMuscleMetadata, inMuscleOrder, canonicalMuscle, MUSCLE_MODEL } from './lib/muscles.js'
 import { mergeImport, importHasWeighIn } from './lib/import-csv.js'
@@ -2315,6 +2317,9 @@ function EquipmentProfileSheet({ profile, close }) {
   const [kinds, setKinds] = useState(null)
   // Your own kit (#323, lib/equipment.js): tags the catalogue has no word for.
   const [kit, setKit] = useState(() => kitOf(profile))
+  // Home or gym, and the colour it shows in (lib/workout-kind.js). Sessions started here take the kind.
+  const [kind, setKind] = useState(() => placeKind(profile))
+  const [tint, setTint] = useState(() => cleanTint(profile?.tint))
   const known = knownKit(useStore.getState().S)
   const toggle = k => setChecked(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
   const draft = { equipment: [...checked], machines: kinds ?? profileMachines(profile) }
@@ -2331,11 +2336,18 @@ function EquipmentProfileSheet({ profile, close }) {
       const fields = kinds ? machineFields([...checked], kinds) : { equipment: [...checked] }
       if (profile) {
         const p = s.equipProfiles.find(x => x.id === profile.id)
-        if (p) { p.name = name; p.equipment = fields.equipment; p.accV = ACC_V; if (fields.machines) p.machines = fields.machines; if (kit.length) p.kit = kit; else delete p.kit }
+        if (p) {
+          p.name = name; p.equipment = fields.equipment; p.accV = ACC_V; if (fields.machines) p.machines = fields.machines; if (kit.length) p.kit = kit; else delete p.kit
+          // Written only once it was ever something else than the default, so an untouched profile stays as it was.
+          if (kind !== KIND_GYM || p.kind) p.kind = kind
+          if (tint) p.tint = tint; else delete p.tint
+        }
       } else {
         const p = newProfile(name); p.equipment = fields.equipment
         if (kit.length) p.kit = kit
         if (fields.machines?.length) p.machines = fields.machines
+        if (kind !== KIND_GYM) p.kind = kind
+        if (tint) p.tint = tint
         s.equipProfiles.push(p)
         if (!s.activeEquipId) s.activeEquipId = p.id
       }
@@ -2349,6 +2361,15 @@ function EquipmentProfileSheet({ profile, close }) {
       {t('Name it after where you train (like "Home" or "Gym"), then tick what you’ve got there.')}
     </div>
     <TextField ref={nameRef} defaultValue={profile?.name || ''} placeholder={t('Profile name')} maxLength={40} />
+    <div style={{ height: 12 }} />
+    {/* Home or gym (lib/workout-kind.js): workouts started here are that kind, and show in this colour. */}
+    <h4 className="sec" id="eq-kind-h">{t('Home or gym')}</h4>
+    <KindSwitch value={kind} onChange={setKind} of={t('Home or gym')} />
+    <div className="tint-row" role="group" aria-label={t('Colour')}>
+      {['', ...TINTS].map(c => <button key={c || 'auto'} type="button" className={'swatch tint' + (tint === c ? ' on' : '')} aria-pressed={tint === c}
+        style={{ '--tint': c ? `var(--${c})` : `var(--kind-${KINDS.includes(kind) ? kind : KIND_GYM})` }}
+        aria-label={c ? t('Colour') + ': ' + tintName(c) : t('Colour') + ': ' + t('Default')} title={c ? tintName(c) : t('Default')} onClick={() => setTint(c)} />)}
+    </div>
     <div style={{ height: 12 }} />
     <div className="chips">
       {ALL_EQUIPMENT.filter(k => !MACHINE_EQ.includes(k)).map(k => (
@@ -3663,14 +3684,28 @@ function WorkoutDetail({ w, close }) {
   // Each set as logged, with its arrow against the same set last time (#907, lib/set-trend.js):
   // last time as the log stood before this workout, so an old one is never held against a later.
   const trendsOn = setTrendOn(st)
+  // Home or gym (lib/workout-kind.js): read from the record as it is now, and compared only with
+  // its own kind's history ("last time", the trophies).
+  const wKind = kindOf(st.workouts.find(x => sameWorkout(x, w)) || w, st)
+  const kst = kindView(st, wKind)
+  const setKind = k => update(s => {
+    const rec = s.workouts.find(x => sameWorkout(x, w))
+    if (!rec || kindOf(rec, s) === k) return
+    rec.kind = k
+    stampWorkout(rec)
+  })
+  const pickKind = () => menuSheet({
+    title: t('Where it was done'),
+    items: KINDS.map(k => ({ icon: kindIcon(k), label: kindLabel(k), on: k === wKind ? true : undefined, onClick: () => { setKind(k); toast(t('Saved as {0}', kindLabel(k))) } })),
+  })
   // A per-side hold is one row per side: it says which, as a per-side lift does ("L 15×8 · R 15×7").
   const sideOfHold = s => ((s.side === 'L' || s.side === 'R') && Number(s.sec) > 0 && !(Number(s.r) > 0) && !isSideSet(s) ? s.side : '')
   const detailSets = e => {
     const ve = viewEntry(st, e)
-    const last = trendsOn ? lastTimeBefore(st, w, e) : null
+    const last = trendsOn ? lastTimeBefore(kst, w, e) : null
     const trends = last ? setTrendsFor(ve, viewEntry(st, { ...last, id: e.id }), { formula: formulaOf(st) }) : []
     // The same trophies the sets earned live (lib/set-records.js), against the workouts before this one.
-    const recs = liveRecordsOn(st) ? savedEntryRecords(st, w, e, { as: entryDbLoad(e), formula: formulaOf(st) }) : []
+    const recs = liveRecordsOn(st) ? savedEntryRecords(kst, w, e, { as: entryDbLoad(e), formula: formulaOf(st) }) : []
     const unit = exUnitOf(st, e.id)
     const shown = ve.sets.map((s, j) => [s, j]).filter(([s]) => hasCompletedWork(s))
     if (!shown.length) return t('no sets')
@@ -3778,6 +3813,7 @@ function WorkoutDetail({ w, close }) {
         { items: [
           { icon: 'calendar', label: t('Change date & time'), onClick: () => workoutDateSheet(w, close) },
           { icon: 'stopwatch', label: t('Change duration'), onClick: () => workoutDurationSheet(w, close) },
+          { icon: kindIcon(wKind), label: t('Where it was done'), sub: kindLabel(wKind), onClick: pickKind },
           { icon: 'plus', label: t('Save as routine'), onClick: saveAsRoutine },
         ] },
         { title: t('Share'), items: [
@@ -3798,7 +3834,7 @@ function WorkoutDetail({ w, close }) {
   const grouped = groups.length > 1 || (groups[0] && groups[0].rid && (w.routineIds || []).length > 1)
   return <>
     <h3>{w.name}</h3>
-    <div className="muted small" style={{ marginBottom: 12 }}>{[fmtDate(w.d, true), ...durPart(w.end - w.start), fmtVol(sessionVolume(w, st), st.unit), ...(w.bw ? [fmtWeight(w.bw, st.unit)] : [])].join(' · ')}</div>
+    <div className="muted small" style={{ marginBottom: 12 }}>{kindsOn(st) && <><KindTag kind={wKind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), fmtVol(sessionVolume(w, st), st.unit), ...(w.bw ? [fmtWeight(w.bw, st.unit)] : [])].join(' · ')}</div>
     {/* Ended by itself (lib/forgotten-workout.js): said so, with Reopen for 24 hours. */}
     <AutoEndedNote w={w} close={close} />
     {/* Circuits, AMRAPs, EMOMs and intervals: the score and the round times (lib/circuit.js). */}
@@ -3899,6 +3935,10 @@ function Calendar({ start, close, help = false }) {
     const day = workoutDay(w)
     if (day) (byDay[day] = byDay[day] || []).push(w)
   })
+  // Home and gym in their own colours (lib/workout-kind.js), once both are in use: a day with
+  // both shows both dots, and says the kinds in words too.
+  const kinds = kindsOn(st)
+  const dayKinds = useMemo(() => (kinds ? kindsByDay(st, workoutDay) : null), [kinds, st.workouts, st.equipProfiles]) // eslint-disable-line react-hooks/exhaustive-deps
   // Which column the 1st sits in, and therefore how many blanks come before it.
   const ws = weekStartOf(st)
   const startOffset = weekDayOffset(new Date(y, mo, 1).getDay(), ws)
@@ -3927,14 +3967,17 @@ function Calendar({ start, close, help = false }) {
     const frozenDay = !!wkOf && weeks.log.get(wkOf)?.s === 'frozen'
     const excusedDay = !!wkOf && weeks.log.get(wkOf)?.s === 'excused'
     cells.push(<button key={d} className={'cal-d' + (ws ? ' has' : '') + (note ? ' noted' : '') + (missed ? ' missed' : '') + (selDay === iso ? ' sel-day' : '') + (frozenDay ? ' wk-frozen' : '') + (excusedDay ? ' wk-excused' : '') + (iso === today ? ' today' : '')}
-      title={note ? dayNoteLine(note, t) : undefined} aria-pressed={missed && weeks ? selDay === iso : undefined}
-      aria-label={missed ? fmtDate(iso, true) + ': ' + t('Missed plan') : undefined} onClick={() => {
+      title={note ? dayNoteLine(note, t) : ws && dayKinds?.[iso] ? dayKinds[iso].map(kindLabel).join(', ') : undefined} aria-pressed={missed && weeks ? selDay === iso : undefined}
+      style={ws && dayKinds?.[iso] ? { '--kind': kindColor(st, dayKinds[iso][0]) } : undefined} data-kinds={ws && dayKinds?.[iso] ? dayKinds[iso].join(' ') : undefined}
+      aria-label={missed ? fmtDate(iso, true) + ': ' + t('Missed plan') : ws && dayKinds?.[iso] ? fmtDate(iso, true) + ': ' + dayKinds[iso].map(kindLabel).join(', ') : undefined} onClick={() => {
       // With the streak shown, a missed planned day first says what it meant; its line has the way in.
       if (missed && weeks) { setSelWkRaw(null); setSelDay(selDay === iso ? null : iso); return }
       if (!ws) { close(); dayOverrideSheet(iso); return }
       if (ws.length === 1) { close(); workoutDetailSheet(ws[0]); return }
       close(); ui().openSheet(c2 => <><h3>{fmtDate(iso, true)}</h3><div className="list">{ws.map(w => <WorkoutRow key={w.id} w={w} onClick={() => { c2(); workoutDetailSheet(w) }} />)}</div></>)
-    }}><span>{d}</span><i className={dotCls} /></button>)
+    }}><span>{d}</span>{ws && dayKinds?.[iso]
+      ? <span className="cal-kinds" aria-hidden="true">{dayKinds[iso].map(k => <i key={k} className={dotCls} style={{ background: kindColor(st, k) }} />)}</span>
+      : <i className={dotCls} />}</button>)
     // The week's mark closes its row (the last row too, short as it may be: it sits in column 8).
     if (weeks && ((startOffset + d) % 7 === 0 || d === daysIn)) {
       cells.push(<WeekMark key={'w' + wkOf} wk={wkOf} entry={weeks.log.get(wkOf)} selected={selWk === wkOf} onSelect={setSelWk} />)
@@ -3950,7 +3993,9 @@ function Calendar({ start, close, help = false }) {
     <div className="small muted" style={{ textAlign: 'center' }}>{monthWs.length ? `${tn('{0} workout', '{0} workouts', monthWs.length)} · ${fmtDur(monthMs)} · ${fmtVol(monthVol, st.unit)}` : t('No workouts this month')}</div>
     <div className={'cal-grid' + (weeks ? ' with-wk' : '')}>{weekOrder(ws).map(d => <div key={d} className="cal-h">{t(DAYS[d])}</div>)}{weeks && <div className="cal-h" aria-hidden="true" />}{cells}</div>
     <div className="cal-legend">
-      <span><i style={{ background: 'var(--acc)' }} />{t('Trained')}</span>
+      {kinds
+        ? kindsIn(st).map(k => <span key={k} data-kind={k}><i style={{ background: kindColor(st, k) }} /><Icon name={kindIcon(k)} className="cal-legend-k" />{kindLabel(k)}</span>)
+        : <span><i style={{ background: 'var(--acc)' }} />{t('Trained')}</span>}
       <span><i style={{ background: 'var(--label-3)' }} />{t('Planned')}</span>
       <span><i style={{ background: 'var(--orange)' }} />{t('Rescheduled')}</span>
       <span><i className="miss" />{t('Missed plan')}</span>
@@ -3974,16 +4019,21 @@ export const calendarSheet = (start, { help = false } = {}) => ui().openSheet(cl
 // `onRepeat`: a button on the row that copies this workout into a new session today (History).
 // A row with a control of its own is not a button itself (card dismiss pass): the text opens the
 // workout, stretched over the row (.tap-main), and the repeat button sits above it.
-export function WorkoutRow({ w, onClick, tour, onRepeat }) {
+// `counters` (lib/stats-scope.js, the All scope of Stats): no volume and no PR badge on the row.
+export function WorkoutRow({ w, onClick, tour, onRepeat, counters = false }) {
   const st = useStore(s => s.S)
   const glyph = glyphOf((st.routines.find(r => r.id === w.routineId) || {}).emoji)
   const mediaN = workoutMediaCount(w)
-  const icon = <span className="lrow-i" style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19 }}><Icon name={glyph} /></span>
+  // Home or gym (lib/workout-kind.js), once both are in use: the row's icon takes the kind's
+  // colour and the line under the name starts with the kind, icon and word.
+  // A session with no load at all (push-ups at home) says no "0 kg": its sets say it all.
+  const kind = kindsOn(st) ? kindOf(w, st) : null
+  const icon = <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={{ width: 34, height: 34, borderRadius: 8, fontSize: 19, ...(kind ? { '--kind': kindColor(st, kind) } : {}) }}><Icon name={glyph} /></span>
   const text = <><div className="tt">{w.name}</div>
-    <div className="ss">{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></>
+    <div className="ss">{kind && <><KindTag kind={kind} /> · </>}{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), ...(counters || (kind && !(sessionVolume(w, st) > 0)) ? [] : [fmtVol(sessionVolume(w, st), st.unit)])].join(' · ')}</div></>
   const tail = <>
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
-    {w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
+    {!counters && w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
   </>
   if (onRepeat) return <div className="item tap-host" data-tour={tour}>
     {icon}
@@ -4016,6 +4066,16 @@ export function DayNoteRow({ iso, note }) {
 // `effectiveRoutineIds(...)` for today's planned session, `[]` / null for explicit freestyle.
 // `opts.lead`: exercises a last session did not get to (lib/leftovers.js, #985), done first.
 export function startFlow(routineIds, opts = {}) {
+  // Home or gym (lib/workout-kind.js): a freestyle session has no routine to say which, so once
+  // both kinds are in use it asks. A routine's own kind, or the place's, answers for the rest.
+  if (!opts.kind && ![].concat(routineIds || []).length && !opts.lead && kindsOn(S())) {
+    const now = startKind(S(), [])
+    menuSheet({
+      title: t('Where are you training?'),
+      items: KINDS.map(k => ({ icon: kindIcon(k), label: kindLabel(k), on: k === now ? true : undefined, onClick: () => startFlow(routineIds, { ...opts, kind: k }) })),
+    })
+    return
+  }
   // The daily-form check-in comes first (v1.4.5, lib/daily-form.js): only when switched on
   // (Settings → Workout), never with the Health module off, once a day.
   if (!opts.checked && checkinMode(S(), todayISO())) { dailyCheckinSheet(routineIds, opts); return }
@@ -4029,7 +4089,7 @@ function dailyCheckinSheet(routineIds, opts) {
   const st = S()
   const today = todayISO()
   // Which ways of going lighter this session can take, worked out on the entries it will start with.
-  const preview = { entries: buildCombinedEntries(st, routineIds).entries }
+  const preview = { entries: buildCombinedEntries(kindView(st, cleanKind(opts.kind) || startKind(st, routineIds)), routineIds).entries }
   const lighter = LIGHTER_KINDS.filter(k => canGoLighter(preview, k))
   // Last night's sleep from the phone's health store, when its vitals are read (lib/vitals.js).
   const sleep = MOBILE ? Promise.all([loadHealth(), nativePlatform()])
@@ -4045,8 +4105,18 @@ function dailyCheckinSheet(routineIds, opts) {
 }
 // `opts` from the Apple Watch (lib/watch-sync.js): a session started there keeps the watch's id,
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
-export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null } = {}) {
-  const st = S()
+export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, kind: asKind = null } = {}) {
+  // Home and gym are two histories (lib/workout-kind.js): the session is built from its own
+  // kind's, so "last time" and the progression never read the other's. The kind is the one picked
+  // at the start, else the routine's own, else the active place's.
+  const kind = cleanKind(asKind) || startKind(S(), routineIds)
+  // A place of that kind comes in first, so the equipment in use is the one that is there.
+  if (S().active == null && kindsOn(S())) {
+    const to = placeOfKind(S(), kind)
+    if (to && to.id !== S().activeEquipId) update(s => { switchGym(s, to.id) })
+  }
+  const all = S()
+  const st = kindView(all, kind)
   const built = buildCombinedEntries(st, routineIds)
   const { routineIds: rids, routines } = built
   // The leftovers keep their own routine's `rid`, so the history reads them back per routine;
@@ -4065,6 +4135,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
       // Snapshot the layout at start so the header ⋮ can change it for this session only —
       // changing the saved default (Settings → Workout view) mid-session leaves it alone.
       workoutView: st.workoutView || 'cards',
+      ...(kindsOn(all) || kind !== KIND_GYM ? { kind } : {}),
     }
   })
   // "Go lighter" from the check-in (lib/daily-form.js): today's numbers only, said so.
@@ -4097,6 +4168,8 @@ export function repeatWorkout(w, close) {
         id: uid(), d: todayISO(), start: Date.now(), routineIds: [],
         name: w.name || t('Freestyle'), bw: bw || null, cur: 0, entries,
         workoutView: s.workoutView || 'cards',
+        // A repeat is the kind the workout was (lib/workout-kind.js).
+        ...(kindsOn(s) ? { kind: kindOf(w, s) } : {}),
       }
     })
     useUI.getState().stopRest()
@@ -4117,13 +4190,15 @@ export function startBuiltSession(cfgs, name, close) {
   if (st.active) { toast(t('Finish the current workout first.')); return }
   const go = bw => {
     if (S().active) { toast(t('Finish the current workout first.')); return }
-    const now = S()
+    const kind = startKind(S(), [])
+    const now = kindView(S(), kind)
     const entries = cfgs.map(c => ({ id: c.id, ...buildSessionEntry(now, c.id, c, null) }))
     update(s => {
       s.active = {
         id: uid(), d: todayISO(), start: Date.now(), routineIds: [],
         name: name || t('Freestyle'), bw: bw || null, cur: 0, entries,
         workoutView: s.workoutView || 'cards',
+        ...(kindsOn(s) ? { kind } : {}),
       }
     })
     useUI.getState().stopRest()
@@ -4223,7 +4298,8 @@ export function logPastWorkoutSheet(initial) {
 function beginBackfill({ iso, time, durationMin, routineIds, replaceId }) {
   const st = S()
   const start = backfillStart(iso, time)
-  const past = historyAsOf(st, { d: iso, start, replaceId })
+  const kind = startKind(st, routineIds || [])
+  const past = kindView(historyAsOf(st, { d: iso, start, replaceId }), kind)
   const { entries, routineIds: rids, routines } = buildCombinedEntries(past, routineIds || [])
   update(s => {
     s.active = {
@@ -4234,6 +4310,7 @@ function beginBackfill({ iso, time, durationMin, routineIds, replaceId }) {
       backfill: { durationMin, replaceId: replaceId || null },
       // Same layout snapshot as a live session (see beginWorkout).
       workoutView: st.workoutView || 'cards',
+      ...(kindsOn(st) || kind !== KIND_GYM ? { kind } : {}),
     }
   })
   useUI.getState().stopRest()
@@ -4701,13 +4778,35 @@ function KeepInRoutine({ additions }) {
   </div>
 }
 
-function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
+// Home or gym on a saved workout (lib/workout-kind.js), as a chip that changes it: on the finish
+// summary, where a session started as the wrong kind is put right in one tap.
+export function WorkoutKindChip({ w }) {
   const st = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  const kind = kindOf(st.workouts.find(x => sameWorkout(x, w)) || w, st)
+  const pick = () => menuSheet({
+    title: t('Where it was done'),
+    items: KINDS.map(k => ({ icon: kindIcon(k), label: kindLabel(k), on: k === kind ? true : undefined, onClick: () => update(s => {
+      const rec = s.workouts.find(x => sameWorkout(x, w))
+      if (!rec || kindOf(rec, s) === k) return
+      rec.kind = k
+      stampWorkout(rec)
+    }) })),
+  })
+  return <button type="button" className="kind-chip" data-kind={kind} style={{ '--kind': kindColor(st, kind) }} aria-haspopup="dialog"
+    aria-label={t('Where it was done') + ': ' + kindLabel(kind)} onClick={pick}><Icon name={kindIcon(kind)} />{kindLabel(kind)}</button>
+}
+
+function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
+  const all = useStore(s => s.S)
+  // What comes next is read from the workout's own kind (lib/workout-kind.js).
+  const st = kindView(all, kindOf(all.workouts.find(x => sameWorkout(x, w)) || w, all))
   return <div style={{ textAlign: 'center', padding: '8px 0' }}>
     {/* Sticky, so the summary can be left from the top however far it has been scrolled. */}
     <div className="fin-x"><button type="button" className="iconbtn" aria-label={t('Close')} onClick={() => closeThenNav(close, '/home')}><Icon name="xmark" /></button></div>
     <div style={{ fontSize: '2.75rem', display: 'flex', justifyContent: 'center', color: 'var(--acc-ink)', position: 'relative' }}><Icon name="trophy" /><SeasonDeco spot="finish" workout /></div>
     <h3 style={{ margin: '8px 0' }}>{t('Workout complete!')}</h3>
+    {kindsOn(all) && <div style={{ marginBottom: 8 }}><WorkoutKindChip w={w} /></div>}
     <AutoEndedNote w={w} />
     <div className="tiles fin" style={{ textAlign: 'start' }}>
       <div className="tile"><div className="l">{t('Duration')}</div><div className="v v-sm">{fmtDur(w.end - w.start)}</div></div>
@@ -4787,7 +4886,8 @@ function doFinishWorkout({ end: endAt, auto } = {}) {
   // it outdoes loses its own. It used to report none at all while the editor's Save awarded them
   // (QA 1.3.9). The confirmed weights are left alone either way.
   // The decision itself is lib/finish-workout.js sessionPrs, shared with the live trophy.
-  const { prs, e1prs } = past ? { prs: [], e1prs: [] } : sessionPrs(st, A.entries)
+  // A record is a record of its kind (lib/workout-kind.js): home sets are not held against the gym's.
+  const { prs, e1prs } = past ? { prs: [], e1prs: [] } : sessionPrs(currentKindView(st), A.entries)
   const autoEnd = !past && auto && Number(endAt) > 0 ? Math.max(Number(A.start) || 0, Math.min(Date.now(), Number(endAt))) : null
   // Finish tapped on a watch at `endAt` and heard of later (no `auto`): the workout ended as if
   // Finish had been tapped here at that moment, never before its last set.

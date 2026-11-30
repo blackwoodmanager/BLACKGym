@@ -60,6 +60,8 @@ import { useCoachGate } from '../lib/use-coach-gate.js'
 // opened a moment later (after a dynamic import) took the menu's history entry with it on close.
 import { workoutCoachSheet } from '../components/WorkoutCoachSheet.jsx'
 import { splitLabel } from '../lib/gym-split.js'
+import { kindsOn, currentKind, kindColor, kindIcon, KINDS } from '../lib/workout-kind.js'
+import { kindLabel } from '../components/KindTag.jsx'
 import { hasConsent } from '../lib/coach.js'
 import { sessionNoProg, setSessionNoProg, setEntryNoProg, joinSessionNoProg } from '../lib/session-noprog.js'
 import { glyphOf } from '../lib/glyphs.js'
@@ -1948,6 +1950,14 @@ function ActiveWorkout() {
       },
     })
   }
+  // Home or gym (lib/workout-kind.js): the session's kind, small in the header beside the gym once
+  // both kinds are in use, one tap to change it. It is kept with the saved workout.
+  const kindNow = currentKind(S)
+  const kindShown = kindsOn(S)
+  const openKindMenu = () => menuSheet({
+    title: editing ? t('Where it was done') : t('Where are you training?'),
+    items: KINDS.map(k => ({ icon: kindIcon(k), label: kindLabel(k), on: k === kindNow ? true : undefined, onClick: () => update(s => { if (s.active) s.active = { ...s.active, kind: k } }) })),
+  })
   const openGymMenu = () => menuSheet({
     title: t('Gym'),
     items: gyms.map(g => ({ icon: 'house', label: gymLabel(g), on: g.id === gymNow?.id, onClick: () => askSwitchGym(g) })),
@@ -1990,6 +2000,7 @@ function ActiveWorkout() {
         !editing && { icon: 'clipboard', label: t('Add routine'), sub: t('Bring another routine into this session'), onClick: addRoutineToSessionSheet },
         { icon: 'pencil', label: t('Rename workout'), onClick: renameWorkoutSheet },
         gymSwitchable && { icon: 'house', label: t('Gym'), sub: gymNow ? gymLabel(gymNow) : t('Pick a gym'), onClick: openGymMenu },
+        { icon: kindIcon(kindNow), label: t('Home or gym'), sub: kindLabel(kindNow), onClick: openKindMenu },
         noProgSwitchable && { icon: 'chartLineSlash', label: t('Don’t count for progression'), sub: t('Every exercise in this workout'), on: sessionNoProg(A), onClick: toggleSessionNoProg },
       ] }] },
     ],
@@ -2733,7 +2744,9 @@ function ActiveWorkout() {
         : <button className="iconbtn" aria-label={t('Minimize')} title={t('Minimize')} onClick={() => nav('/home')}><Icon name="chevronDown" /></button>}
       <div className="whdr-mid"><div className="whdr-name">{A.name}</div><div className="sub">{(A.backfill || editing) ? fmtDate(A.d, true) : <>{paused && <span className="whdr-paused">{t('Paused')} </span>}<Elapsed start={A.start} pausedAt={A.pausedAt} /></>} · {t('{0} sets', done + '/' + total)}{!(A.backfill || editing) && isOn(S, 'health') && <LiveHeartRate />}</div>{gymShown && (gymSwitchable
         ? <button type="button" className="whdr-gym" onClick={openGymMenu} aria-label={t('Gym: {0}', gymShown)}><Icon name="house" />{gymShown}</button>
-        : <span className="whdr-gym"><Icon name="house" />{gymShown}</span>)}</div>
+        : <span className="whdr-gym"><Icon name="house" />{gymShown}</span>)}
+        {kindShown && <button type="button" className="whdr-gym whdr-kind" data-kind={kindNow} style={{ '--kind': kindColor(S, kindNow) }} onClick={openKindMenu}
+          aria-haspopup="dialog" aria-label={(editing ? t('Where it was done') : t('Where are you training?')) + ' ' + kindLabel(kindNow)}><Icon name={kindIcon(kindNow)} />{kindLabel(kindNow)}</button>}</div>
       {!chipRow && sessionMap}
       <button className="iconbtn" data-tour="workout-more" aria-label={t('Workout options')} title={t('Workout options')} onClick={openViewMenu}><Icon name="more" /></button>
       <button className="btn primary pill whdr-finish" data-tour="finish" aria-label={editing ? t('Save changes') : undefined}

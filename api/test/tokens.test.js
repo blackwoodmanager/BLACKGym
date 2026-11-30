@@ -181,3 +181,24 @@ test('a connector access token past aexp is not found; rotateToken changes the v
   assert.equal(findToken(db, token, () => user, 6000), null);
   assert.equal(findToken(db, next, () => user, 6000), row);
 });
+
+// Home and gym workouts (frontend/src/lib/workout-kind.js): `kind` is a field of a workout and of
+// a routine, so the token that may change those may set it. The places themselves
+// (equipProfiles) belong to no category: like any setting a token reads them and cannot change
+// them, which is why log_workout carries the kind on the workout and never needs a place.
+test('a workouts token writes a workout\'s kind, a plans token a routine\'s; neither changes the places', () => {
+  const S = { ...doc(), equipProfiles: [{ id: 'h1', name: 'Home', kind: 'home' }] };
+  const w = { workouts: 'apply' };
+  const sentW = scopedState(S, w);
+  assert.deepEqual(sentW.equipProfiles, S.equipProfiles, 'places ride along to read, like a setting');
+  sentW.workouts = [...sentW.workouts.map((x, i) => (i === 0 ? { ...x, kind: 'home' } : x)), { id: 'wk', d: '2026-11-06', kind: 'home', entries: [] }];
+  const a = mergeScoped(S, sentW, w);
+  assert.equal(a.next.workouts[0].kind, 'home');
+  assert.equal(a.next.workouts.at(-1).kind, 'home');
+  assert.deepEqual(a.next.equipProfiles, S.equipProfiles, 'and stay as stored');
+  const p = { plans: 'apply' };
+  const sentP = scopedState(S, p);
+  sentP.routines = sentP.routines.map((r, i) => (i === 0 ? { ...r, kind: 'home' } : r));
+  assert.equal(mergeScoped(S, sentP, p).next.routines[0].kind, 'home');
+  assert.throws(() => mergeScoped(S, { ...sentW, equipProfiles: [] }, w), e => e.code === 'scope');
+});

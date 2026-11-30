@@ -38,6 +38,7 @@ import { NOTE_MAX } from './history.js'
 import { pickFor, inRange } from './import-choices.js'
 import { SET_TAGS } from './set-tags.js'
 import { SET_NOTE_MAX } from './set-notes.js'
+import { cleanKind } from './workout-kind.js'
 const SET_TAG_IDS = new Set(SET_TAGS.map(x => x.id))
 
 /* ----------------------------------------------------------------- CSV ---- */
@@ -138,7 +139,18 @@ const COLUMNS = [
   // A set's own note and its colour tag (ours writes them: lib/set-notes.js, lib/set-tags.js).
   ['setNote', ['set note']],
   ['setColor', ['set color', 'set colour']],
+  // Home or gym, and the place by name (ours writes them, lib/workout-kind.js).
+  ['kind', ['kind']],
+  ['place', ['place']],
 ]
+
+// The place a file names, as a saved workout keeps it (`{ id, name }`): only one this profile has.
+function placeNamed(places, name) {
+  const want = String(name || '').trim().toLowerCase()
+  if (!want) return null
+  const p = (Array.isArray(places) ? places : []).find(x => x && x.id != null && String(x.name || '').trim().toLowerCase() === want)
+  return p ? { id: p.id, name: String(p.name || '') } : null
+}
 
 function mapHeader(header) {
   const map = {}
@@ -652,7 +664,7 @@ export function parseWorkoutCSV(text, opts = {}) {
  * catalogue when the app's own display name leaves out what it means (Liftosaur's "Front Raise"
  * is a dumbbell one). `skipped` counts rows the caller already threw away.
  */
-export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = [], skipped: preSkipped = 0, matches, skip, from, to, notes: keepNotes = true, effort: keepEffort = true, bands: ownBands = [] } = {}) {
+export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = [], skipped: preSkipped = 0, matches, skip, from, to, notes: keepNotes = true, effort: keepEffort = true, bands: ownBands = [], places = [] } = {}) {
   // Bands by name (lib/bands.js): matched to the profile's, a name it lacks becomes a new band.
   const bandList = cleanBands(ownBands)
   const addedBands = []
@@ -881,6 +893,9 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       byDate.set(sessionKey, day)
     }
     if (!day.name) day.name = cell(r, 'workoutName') || ''
+    // Home or gym and the place (our own file only): kept with the workout, as the export read them.
+    if (own && !day.kind) day.kind = cleanKind(cell(r, 'kind').toLowerCase())
+    if (own && !day.place) day.place = cell(r, 'place')
     const workoutNote = source === 'Hevy' ? hevyNote(cell(r, 'workoutNote')) : cell(r, 'workoutNote')
     if (workoutNote && !day.seenNote) { day.seenNote = true; notesSeen++ }
     if (!day.note && keepNotes) day.note = workoutNote
@@ -1001,6 +1016,8 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       id: importId('iw', JSON.stringify([source, d, start, day.name || '', entries.map(e => [e.id, e.sets])])), d, start, end: end > start ? end : start,
       routineId: null, name: day.name || 'Imported', entries, prs: [],
       ...(day.note ? { note: day.note } : {}),
+      ...(day.kind ? { kind: day.kind } : {}),
+      ...(placeNamed(places, day.place) ? { gym: placeNamed(places, day.place) } : {}),
     }
     // Work sets only, like `workoutVolume` for a workout finished in the app: warm-ups are
     // promised to stay out of the volume, and this number is stored with the workout for good.

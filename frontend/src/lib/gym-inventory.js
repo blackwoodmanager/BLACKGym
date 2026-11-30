@@ -33,6 +33,7 @@ import { t } from './i18n-core.js'
 import { dropGrid } from './plates.js'
 import { exConverted } from './ex-unit.js'
 import { modeOf } from './history.js'
+import { placeKind } from './workout-kind.js'
 
 export const INV_KEYS = ['plates', 'dumbbells', 'barDefaults', 'stackWeights']
 // The fields whose entries carry their own `_ts` (per unit, per exercise).
@@ -168,7 +169,8 @@ export function switchGym(S, id, now = Date.now()) {
   S.equipProfiles = gyms
   S.activeEquipId = id
   S.invGym = id
-  if (isMap(S.active) && !S.active.editingWorkoutId && !S.active.backfill) S.active = { ...S.active, gym: { id: to.id, name: gymLabel(to) } }
+  // A session that keeps a kind (home or gym, lib/workout-kind.js) takes the kind of the place it moved to.
+  if (isMap(S.active) && !S.active.editingWorkoutId && !S.active.backfill) S.active = { ...S.active, gym: { id: to.id, name: gymLabel(to) }, ...('kind' in S.active ? { kind: placeKind(to) } : {}) }
   return true
 }
 

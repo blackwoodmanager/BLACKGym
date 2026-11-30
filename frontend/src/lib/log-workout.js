@@ -23,6 +23,7 @@ import { stampWorkout } from './sync-merge.js'
 import { exerciseMuscleSnapshot } from './muscles.js'
 import { fromSpeed, speedUnitOf, KMH_PER_MPH } from './speed.js'
 import { clampIncline, inclineFits } from './incline.js'
+import { cleanKind } from './workout-kind.js'
 
 const LB_TO_KG = 0.45359237
 // The importer's bounds (import-csv.js MAX_KG / MAX_REPS): nobody lifts 2 t or does 1,000 reps.
@@ -295,6 +296,10 @@ export function buildLoggedWorkout(S, input, { now = Date.now(), unit: fallbackU
 
   const name = String(input.name ?? '').trim().slice(0, 80) || 'Workout'
   const note = String(input.note ?? '').trim().slice(0, 500)
+  // Home or gym (lib/workout-kind.js): kept with the workout when the caller says which. Left
+  // out, the workout carries none and reads as gym, as one logged in the app with no places does.
+  const kind = input.kind == null || input.kind === '' ? '' : cleanKind(String(input.kind).trim().toLowerCase())
+  if (input.kind != null && input.kind !== '' && !kind) return { problems: [{ field: 'kind', problem: 'is "gym" or "home"' }] }
   // The id is the description's, not the clock's: the same call made again — its answer lost to a
   // timeout, a client retrying — names the same workout, and appendLoggedWorkout keeps one.
   // Only what the caller sent goes in, never the start filled in from `now` or a converted weight.
@@ -308,13 +313,15 @@ export function buildLoggedWorkout(S, input, { now = Date.now(), unit: fallbackU
         const cardio = [s.minutes, s.speed, s.distance, s.incline]
         return cardio.some(v => v != null) ? [...row, ...cardio.map(v => v ?? null), input.speedUnit ?? null] : row
       })]),
+    // The kind joins only when given, so every description without one keeps the id it always had.
+    ...(kind ? [kind] : []),
   ]))
   // A custom exercise's muscles go with the entry, as Finish writes them: a device that deletes
   // the exercise without ever having seen this workout would otherwise leave its sets crediting
   // no muscle at all.
   const customs = [...(S.customEx || []), ...customEx]
   const workout = buildCompletedWorkout(
-    { id, d: date, start, name, bw: null, routineIds: [], note, entries },
+    { id, d: date, start, name, bw: null, routineIds: [], note, entries, ...(kind ? { kind } : {}) },
     { end, prs: [], snapshotFor: e => { const c = customs.find(x => x?.id === e.id); return c ? exerciseMuscleSnapshot(c) : null } },
   )
   // finish-workout's whitelist keeps `target`, which a timed hold and a dumbbell meaning need to

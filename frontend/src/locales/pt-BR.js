@@ -4326,6 +4326,27 @@ export const PT_BR_OVERRIDES = {
   "iOS ends it after 8 hours, and a swipe removes it. It comes back with your next set.": "O iOS encerra depois de 8 horas, e um deslize remove. Volta com sua próxima série.",
   "Android Settings, Apps, openGym, Notifications.": "Configurações do Android, Apps, openGym, Notificações.",
   "Follows the main page. Switch this on to pick the details and buttons for this type yourself.": "Segue a página principal. Ative isto para escolher você mesmo os detalhes e os botões deste tipo.",
+  // --- home and gym workouts (lib/workout-kind.js) ---
+  "At home": "Casa",
+  "Add a place for home": "Adicionar um lugar para casa",
+  "All time": "Desde sempre",
+  "Days in a row": "Dias seguidos",
+  "Follows the place": "Segue o lugar",
+  "Home added. Pick it when you start a workout there.": "Casa adicionada. Escolha quando começar um treino lá.",
+  "Home and gym together, as counts only. Loads, records and progress are in Gym and in Home, each on its own.": "Casa e academia juntas, só como contagens. As cargas, os recordes e o progresso ficam em Academia e em Casa, cada um por si.",
+  "Home or gym": "Casa ou academia",
+  "Home workouts": "Treinos em casa",
+  "Home workouts get their own colour, history and stats.": "Os treinos em casa têm cor, histórico e estatísticas próprios.",
+  "No workouts of this kind yet.": "Ainda não há treinos deste tipo.",
+  "Reps at home": "Repetições em casa",
+  "Rest between sets": "Descanso entre séries",
+  "Saved as {0}": "Salvo como {0}",
+  "The kind of the place you are at when you start it.": "O tipo do lugar onde você está quando começa.",
+  "These look like they were done at home. Confirm, and home gets its own colour, history and stats. Switch off any that were at the gym.": "Estes parecem ter sido feitos em casa. Confirme e casa passa a ter cor, histórico e estatísticas próprios. Desative os que foram na academia.",
+  "Where are you training?": "Onde você vai treinar?",
+  "Where it was done": "Onde foi feito",
+  "Marked as home: {0}": "Marcados como casa: {0}",
+  "Look like home workouts: {0}. Keep home apart from the gym?": "Parecem treinos em casa: {0}. Separar casa da academia?",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -467,6 +467,24 @@ describe('list_workouts', () => {
     expect(call('get_workout', { workout_id: 'g2026-07-06' }).gym).toBe('Home gym')
   })
 
+  // Home and gym (frontend/src/lib/workout-kind.js): every workout says its kind, and the list
+  // can be cut to one, so a client never has to put the two side by side.
+  test('a workout says its kind, and kind filters the list', () => {
+    const at = d => ({ id: 'k' + d, d, start: Date.parse(d + 'T10:00:00'), end: Date.parse(d + 'T11:00:00'), name: 'S', entries: [] })
+    S.equipProfiles = [{ id: 'h1', name: 'Flat', kind: 'home' }]
+    S.workouts = [{ ...at('2026-07-06'), kind: 'home' }, at('2026-07-03'), { ...at('2026-07-02'), gym: { id: 'h1', name: 'Flat' } }]
+    _seedStateForTests(S)
+    const all = call('list_workouts')
+    expect(all.workouts.map(w => [w.id, w.kind])).toEqual([['k2026-07-06', 'home'], ['k2026-07-03', 'gym'], ['k2026-07-02', 'home']])
+    expect(all.kinds).toEqual({ gym: 1, home: 2 })
+    const home = call('list_workouts', { kind: 'home' })
+    expect(home.workouts.map(w => w.id)).toEqual(['k2026-07-06', 'k2026-07-02'])
+    expect(home.matching_count).toBe(2)
+    expect(call('list_workouts', { kind: 'gym' }).workouts.map(w => w.id)).toEqual(['k2026-07-03'])
+    expect(call('get_workout', { workout_id: 'k2026-07-06' }).kind).toBe('home')
+    expect(call('get_workout', { workout_id: 'k2026-07-03' }).kind).toBe('gym')
+  })
+
   test('date range filter narrows results (closed interval, both endpoints inclusive)', () => {
     const all = call('list_workouts')
     expect(all.workouts.length).toBeGreaterThan(2)

@@ -1,3 +1,4 @@
+import { scopedLifts } from '../lib/stats-scope.js'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
@@ -27,7 +28,8 @@ const exerciseName = id => (id ? exerciseNameFor(exOr(id)) : null)
 export default function StructuralBalance() {
   const nav = useNavigate()
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
-  const S = countedS(useStore(s => s.S))
+  // Home and gym apart (lib/stats-scope.js): the lifts of the kind Stats is showing.
+  const S = scopedLifts(countedS(useStore(s => s.S)))
   const update = useStore(s => s.update)
   // Own keys only: a synced or imported id such as "constructor" would otherwise find an
   // Object.prototype member and take the screen down.

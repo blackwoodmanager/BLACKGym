@@ -90,6 +90,16 @@ describe('log_workout writes through the server', () => {
     expect(saved.prs).toEqual([])
   })
 
+  test('kind: a home workout is saved as home, and read back; left out, none is written', async () => {
+    const r = await call({ ...CURLS, name: 'Home curls', kind: 'home' })
+    expect(r).toMatchObject({ logged: true, kind: 'home' })
+    expect(api.puts[0].state.workouts.at(-1).kind).toBe('home')
+    const plain = await call({ ...CURLS, name: 'No kind', start: '07:00' , allow_duplicate: true })
+    expect(plain.logged).toBe(true)
+    expect('kind' in api.puts.at(-1).state.workouts.find(w => w.name === 'No kind')).toBe(false)
+    expect(plain.kind).toBeUndefined()
+  })
+
   test('dry_run builds the preview and writes nothing', async () => {
     const r = await call({ ...CURLS, dry_run: true })
     expect(r).toMatchObject({ logged: false, dry_run: true })
