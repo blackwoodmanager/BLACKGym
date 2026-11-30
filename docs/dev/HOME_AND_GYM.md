@@ -33,6 +33,8 @@ their entry, field by field. An older app keeps them as it keeps any key it does
 Stats has a scope: Gym, Home, All. Gym and Home are the whole of Stats over that kind only.
 Home adds a card in reps. All shows counters only (workouts, sets, minutes, days a week): no
 volume, record, 1RM or progress. The scope is applied once, where the screen takes its state.
+The activity map is the exception: it is a calendar of the days trained, so on every scope it
+shows home and gym days, each in its colour and shaded on its own scale (`lib/heatmap-days.js`).
 
 ## Outside the app
 
