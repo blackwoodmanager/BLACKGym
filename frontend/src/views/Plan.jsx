@@ -1,3 +1,4 @@
+import { startRoutineNow } from '../components/StartSheets.jsx'
 import { kindsOn, routineKind, kindColor } from '../lib/workout-kind.js'
 import { KindTag } from '../components/KindTag.jsx'
 import { useRef, useState } from 'react'
@@ -506,6 +507,10 @@ function Routines({ S, update, nav }) {
             <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={kind ? { '--kind': kindColor(S, kind) } : undefined}><Icon name={glyphOf(r.emoji)} /></span>
             <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{kind && <><KindTag kind={kind} /> · </>}{sub(r)}</div></div>
             <MiniBodyMap routines={[r]} body={S.body} />
+            {/* Start it from here, one tap: picking a plan to train now took a trip through the
+                routine's page or the Start sheet. The row itself still opens the routine. */}
+            <button type="button" className="iconbtn plan-start" data-plan-start={r.id} aria-label={nameIn(r.name, t('Start workout'))} title={t('Start workout')}
+              onClick={ev => { ev.stopPropagation(); startRoutineNow(r.id) }}><Icon name="play" /></button>
             <Icon name="chevronRight" className="chev" /></div>
           // Swipe (v1.3.11, Settings → Swipe actions): toward the start deletes with an Undo,
           // toward the end duplicates. Edit's minus and the routine's own page stay the way in

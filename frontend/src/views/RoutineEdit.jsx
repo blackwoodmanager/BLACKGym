@@ -1,3 +1,4 @@
+import { startRoutineNow } from '../components/StartSheets.jsx'
 import { routineKind, kindColor, kindIcon, KINDS } from '../lib/workout-kind.js'
 import { kindLabel } from '../components/KindTag.jsx'
 import { isFavRoutine, toggleFavRoutine } from '../lib/routine-favs.js'
@@ -513,6 +514,9 @@ export default function RoutineEdit() {
         <Icon name={isFavRoutine(r) ? 'starFill' : 'star'} /></button>
       <button className="iconbtn" aria-label={t('Pick an icon')} onClick={() => glyphPicker(r.emoji, g => update(s => { s.routines.find(x => x.id === id).emoji = g }))}><Icon name={glyphOf(r.emoji)} /></button>
     </div>
+
+    {/* Train it now, straight from its page. */}
+    <Button variant="primary" icon="play" data-routine-start style={{ marginBottom: 16 }} onClick={() => startRoutineNow(id)}>{t('Start workout')}</Button>
 
     <div className="sect-b" style={{ marginBottom: 16 }}>
       <SelectRow icon="chartLine" title={t('Progression')} sheetTitle={t('Progression')}

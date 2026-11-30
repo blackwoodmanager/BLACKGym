@@ -38,6 +38,17 @@ export function startOrPreview(routineIds, opts = {}) {
   if (Object.keys(opts).length) startFlow(ids, opts); else startFlow(ids)
 }
 
+/**
+ * Starts one routine now, from wherever it is listed (Plan's row, the routine's own page). With a
+ * workout already running it says so and starts nothing: starting would replace that session.
+ * False when nothing was started.
+ */
+export function startRoutineNow(id) {
+  if (S().active) { ui().toast(t('Finish the current workout first.')); return false }
+  startOrPreview([id])
+  return true
+}
+
 const answered = left => useStore.getState().update(s => { s.leftoverSeen = left.key })
 const leftFrom = left => t('From {0}, {1}', deriveSessionName(left.routines.map(r => r.name)), fmtDaysAgo(left.d))
 /** Starts the leftovers first, then `ids` (today's plan, or nothing). */
