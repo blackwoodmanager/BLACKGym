@@ -503,14 +503,15 @@ function Routines({ S, update, nav }) {
           const list = open && <div key={'l' + (g.fav ? '*' : g.folder)} className="list routine-list plan-routines" data-folder={g.folder || undefined} data-favs={g.fav || undefined}>{g.routines.map(r => {
           // Home or gym (lib/workout-kind.js): a routine that says its kind shows it, colour, icon and word.
           const kind = kindsOn(S) ? routineKind(r) : ''
-          const row = <div key={r.id} className="item plan-routine" {...tappable(() => nav('/plan/r/' + r.id))}>
+          // The row is not a button itself: its text opens the routine, stretched over the row
+          // (.tap-main), and Start is a button of its own above it. One tap starts the routine
+          // from here; picking a plan to train now took a trip through its page or the Start sheet.
+          const row = <div key={r.id} className="item plan-routine tap-host">
             <span className={'lrow-i' + (kind ? ' kind-i' : '')} data-kind={kind || undefined} style={kind ? { '--kind': kindColor(S, kind) } : undefined}><Icon name={glyphOf(r.emoji)} /></span>
-            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{kind && <><KindTag kind={kind} /> · </>}{sub(r)}</div></div>
+            <button type="button" className="grow item-open tap-main" onClick={() => nav('/plan/r/' + r.id)}><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{r.name}</div><div className="ss">{kind && <><KindTag kind={kind} /> · </>}{sub(r)}</div></button>
             <MiniBodyMap routines={[r]} body={S.body} />
-            {/* Start it from here, one tap: picking a plan to train now took a trip through the
-                routine's page or the Start sheet. The row itself still opens the routine. */}
             <button type="button" className="iconbtn plan-start" data-plan-start={r.id} aria-label={nameIn(r.name, t('Start workout'))} title={t('Start workout')}
-              onClick={ev => { ev.stopPropagation(); startRoutineNow(r.id) }}><Icon name="play" /></button>
+              onClick={() => startRoutineNow(r.id)}><Icon name="play" /></button>
             <Icon name="chevronRight" className="chev" /></div>
           // Swipe (v1.3.11, Settings → Swipe actions): toward the start deletes with an Undo,
           // toward the end duplicates. Edit's minus and the routine's own page stay the way in

@@ -87,13 +87,18 @@ describe('the routines list', () => {
   it('rows stay keyboard buttons that open the routine, with both panes out of reach while shut', () => {
     mount('routines')
     expect(swrows()).toHaveLength(3)
-    const r = rowOf('Pull A').querySelector('.item')
-    expect(r.getAttribute('role')).toBe('button')
+    // The row holds two controls now, so it is not a button itself: its text is a real button
+    // stretched over the row (a keyboard reaches it natively), and Start is one of its own.
+    const r = rowOf('Pull A').querySelector('.item .tap-main')
+    expect(r.tagName).toBe('BUTTON')
     expect(r.tabIndex).toBe(0)
-    act(() => { r.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    click(r)
     expect(nav).toHaveBeenLastCalledWith('/plan/r/b')
-    click(rowOf('Push A').querySelector('.item'))
+    click(rowOf('Push A').querySelector('.item .tap-main'))
     expect(nav).toHaveBeenLastCalledWith('/plan/r/a')
+    const start = rowOf('Push A').querySelector('.item [data-plan-start]')
+    expect(start.tagName).toBe('BUTTON')
+    expect(start.getAttribute('aria-label')).toContain('Push A')
     const panes = rowOf('Push A').querySelectorAll('.swpane')
     expect(panes).toHaveLength(2)
     for (const pane of panes) {
