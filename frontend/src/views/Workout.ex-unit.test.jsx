@@ -129,3 +129,39 @@ describe('a pinned exercise in a running session', () => {
 })
 
 function storedOf(lb) { return Math.round(lb * 0.45359237 * 1e4) / 1e4 }
+
+describe('the kg | lb switch in the exercise header', () => {
+  const buttons = () => [...container.querySelectorAll('.seg.exunit button')]
+  const pressed = () => buttons().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent)
+  const tapUnit = label => act(() => buttons().find(b => b.textContent === label).click())
+  const pin = () => useStore.getState().S.exUnit?.[BENCH]?.unit
+
+  it('flips the exercise to lb and back, and the stored weight never moves', () => {
+    mount([entry(BENCH, [work(61.235)]), entry(SQUAT, [work(100)])])
+    expect(buttons()).toHaveLength(4)
+    expect(pressed()).toEqual(['kg', 'kg'])
+    tapUnit('lb')
+    expect(pin()).toBe('lb')
+    expect(heads()).toEqual(['Weight (lb)', 'Weight (kg)'])
+    expect(weights()).toEqual([['135'], ['100']])
+    expect(stored()).toBe(61.235)
+    tapUnit('kg')
+    // Back on the profile's own unit the pin is cleared (a stamped null), not set to "kg".
+    expect(pin()).toBeNull()
+    expect(heads()).toEqual(['Weight (kg)', 'Weight (kg)'])
+    expect(stored()).toBe(61.235)
+  })
+
+  it('shows a pinned exercise as lb and goes back to the profile unit on kg', () => {
+    mount([entry(BENCH, [work(61.235)])], LB)
+    expect(pressed()).toEqual(['lb'])
+    tapUnit('kg')
+    expect(pin()).toBeNull()
+    expect(heads()).toEqual(['Weight (kg)'])
+  })
+
+  it('is left out of a timed hold', () => {
+    mount([entry(BENCH, [{ sec: 30, w: 0, done: false }], { mode: 'time', sec: 30 })])
+    expect(buttons()).toHaveLength(0)
+  })
+})
