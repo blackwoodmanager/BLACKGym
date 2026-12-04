@@ -1186,6 +1186,10 @@ body.chips-dragging *{cursor:inherit}
    shrinks below its labels, so a row whose title and control do not both fit — most translated
    packs at 390px: "Übungs-Animationen" against "Voll · Klein · Aus" — wraps the control onto its
    own line under the title instead of painting it over the title. */
+/* kg | lb for one exercise, in the workout's exercise header (views/Workout.jsx): a small track
+   beside the round buttons instead of a trip into the exercise settings. */
+.seg.exunit{flex:none;margin-inline-end:4px}
+.seg.exunit button{min-height:28px;padding:3px 9px;font-size:var(--fs-footnote);font-variant-numeric:tabular-nums}
 .seg-inline{flex:none;min-width:132px;max-width:100%;margin-inline-start:auto}
 .lrow:has(.seg-inline){flex-wrap:wrap}
 .lrow:has(.seg-inline) .lrow-m{min-width:min(150px,100%)}
