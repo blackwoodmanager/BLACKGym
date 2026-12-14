@@ -1,3 +1,4 @@
+import { homePushups, levels, withPushups } from '../lib/home-pushups.js'
 import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
 import Icon from './Icon.jsx'
 import { useMemo, useState } from 'react'
@@ -34,7 +35,8 @@ export function startOrPreview(routineIds, opts = {}) {
   // answer is remembered (S.leftoverSeen) and Start goes back to one tap.
   const left = ids.length ? leftoversBefore(S(), todayISO(), ids) : null
   if (left) return askLeftovers(left, ids, opts)
-  if (S().previewStart === true && ids.length) { previewSheet(ids, opts); return }
+  const pushups = ids.length === 1 && homePushups(S().routines?.find(r => r.id === ids[0]))
+  if (pushups || (S().previewStart === true && ids.length)) { previewSheet(ids, opts); return }
   if (Object.keys(opts).length) startFlow(ids, opts); else startFlow(ids)
 }
 
@@ -54,7 +56,9 @@ const leftFrom = left => t('From {0}, {1}', deriveSessionName(left.routines.map(
 /** Starts the leftovers first, then `ids` (today's plan, or nothing). */
 export function startWithLeftovers(left, ids = [], opts = {}) {
   answered(left)
-  startFlow(ids, { ...opts, lead: left })
+  const next = { ...opts, lead: left }
+  if (ids.length === 1 && homePushups(S().routines?.find(r => r.id === ids[0]))) return previewSheet(ids, next)
+  startFlow(ids, next)
 }
 function askLeftovers(left, ids, opts = {}) {
   const n = left.ex.length
@@ -153,10 +157,13 @@ function Preview({ ids, close, opts = {} }) {
   // Built from the kind it will start as (lib/workout-kind.js), so the numbers are the ones you get.
   const kind = opts.kind || startKind(all, ids)
   const st = useMemo(() => kindView(all, kind), [all, kind])
-  const built = useMemo(() => buildCombinedEntries(st, ids), [st, ids])
+  const base = useMemo(() => buildCombinedEntries(st, ids), [st, ids])
+  const [level, select] = useState('Light')
+  const built = withPushups(base, level)
+  const choosing = built !== base
   const name = built.routines.length ? deriveSessionName(built.routines.map(r => r.name)) : t('Freestyle')
   const speedUnit = speedUnitOf(st)
-  const start = () => { close(); startFlow(built.routineIds, opts) }
+  const start = () => { close(); startFlow(built.routineIds, choosing ? { ...opts, pushupLevel: level } : opts) }
   const other = () => { close(); startPickerSheet() }
   return <>
     <div className="row between" style={{ gap: 12, marginBottom: 4 }}>
@@ -166,6 +173,18 @@ function Preview({ ids, close, opts = {} }) {
       </div>
       <MiniBodyMap routines={built.routines} body={st.body} />
     </div>
+    {choosing && <>
+      <div role="group" aria-label="Сложность" style={{ display: 'flex', gap: 6, margin: '16px 0 8px' }}>
+        {Object.entries(levels).map(([label, count]) =>
+          <button key={label} type="button" aria-pressed={level === label} onClick={() => select(label)}
+            style={{ flex: 1, padding: '12px 0', borderRadius: 14, border: '1px solid currentColor',
+              background: level === label ? 'var(--accent, #b2eb46)' : 'transparent',
+              color: level === label ? '#101510' : 'inherit', fontWeight: 650 }}>
+            {label}<br /><span style={{ fontWeight: 400 }}>{count} × 20</span>
+          </button>)}
+      </div>
+      <div className="muted small" aria-live="polite">{levels[level] * 20} повторений · Отдых 2:00 между подходами</div>
+    </>}
     {built.entries.length
       ? <ol className="list preview-list" style={{ margin: '12px 0 16px' }} aria-label={t('In this workout')}>
         {built.entries.map((e, i) => {

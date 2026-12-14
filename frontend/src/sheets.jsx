@@ -1,3 +1,4 @@
+import { withPushups } from './lib/home-pushups.js'
 import { tempoSheet } from './components/Tempo.jsx'
 import { useCircuit } from './store/useCircuit.js'
 import { CircuitResults } from './components/CircuitCard.jsx'
@@ -4105,7 +4106,7 @@ function dailyCheckinSheet(routineIds, opts) {
 }
 // `opts` from the Apple Watch (lib/watch-sync.js): a session started there keeps the watch's id,
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
-export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, kind: asKind = null } = {}) {
+export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, pushupLevel = null, kind: asKind = null } = {}) {
   // Home and gym are two histories (lib/workout-kind.js): the session is built from its own
   // kind's, so "last time" and the progression never read the other's. The kind is the one picked
   // at the start, else the routine's own, else the active place's.
@@ -4117,7 +4118,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
   }
   const all = S()
   const st = kindView(all, kind)
-  const built = buildCombinedEntries(st, routineIds)
+  const built = withPushups(buildCombinedEntries(st, routineIds), pushupLevel)
   const { routineIds: rids, routines } = built
   // The leftovers keep their own routine's `rid`, so the history reads them back per routine;
   // the session stays today's (routineIds), so the plan and the queue count today only.
