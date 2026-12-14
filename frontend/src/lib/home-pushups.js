@@ -1,7 +1,7 @@
 export const levels = { Light: 5, Medium: 10, Hard: 15 }
 
 export function homePushups(routine) {
-  return routine?.ex?.length === 1 && /^отжимани[ея]\s+дом(?:а)?(?:[\s·:()—–-]+(?:light|лайт)\)?)?$/iu.test(routine.name?.trim())
+  return routine?.ex?.length === 1 && /^отжимани[ея]\s+дом(?:а)?(?:[\s·:()—–-]+(?:light|лайт)\)?)?$/iu.test(routine.name?.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim())
 }
 
 export function withPushups(built, level) {

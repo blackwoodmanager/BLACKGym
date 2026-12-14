@@ -36,7 +36,7 @@ export function startOrPreview(routineIds, opts = {}) {
   const left = ids.length ? leftoversBefore(S(), todayISO(), ids) : null
   if (left) return askLeftovers(left, ids, opts)
   const pushups = ids.length === 1 && homePushups(S().routines?.find(r => r.id === ids[0]))
-  if (pushups || (S().previewStart === true && ids.length)) { previewSheet(ids, opts); return }
+  if ((pushups && !opts.pushupLevel) || (S().previewStart === true && ids.length)) { previewSheet(ids, opts); return }
   if (Object.keys(opts).length) startFlow(ids, opts); else startFlow(ids)
 }
 
@@ -45,9 +45,9 @@ export function startOrPreview(routineIds, opts = {}) {
  * workout already running it says so and starts nothing: starting would replace that session.
  * False when nothing was started.
  */
-export function startRoutineNow(id) {
+export function startRoutineNow(id, opts = {}) {
   if (S().active) { ui().toast(t('Finish the current workout first.')); return false }
-  startOrPreview([id])
+  startOrPreview([id], opts)
   return true
 }
 
@@ -158,7 +158,7 @@ function Preview({ ids, close, opts = {} }) {
   const kind = opts.kind || startKind(all, ids)
   const st = useMemo(() => kindView(all, kind), [all, kind])
   const base = useMemo(() => buildCombinedEntries(st, ids), [st, ids])
-  const [level, select] = useState('Light')
+  const [level, select] = useState(opts.pushupLevel || 'Light')
   const built = withPushups(base, level)
   const choosing = built !== base
   const name = built.routines.length ? deriveSessionName(built.routines.map(r => r.name)) : t('Freestyle')
@@ -173,18 +173,7 @@ function Preview({ ids, close, opts = {} }) {
       </div>
       <MiniBodyMap routines={built.routines} body={st.body} />
     </div>
-    {choosing && <>
-      <div role="group" aria-label="Сложность" style={{ display: 'flex', gap: 6, margin: '16px 0 8px' }}>
-        {Object.entries(levels).map(([label, count]) =>
-          <button key={label} type="button" aria-pressed={level === label} onClick={() => select(label)}
-            style={{ flex: 1, padding: '12px 0', borderRadius: 14, border: '1px solid currentColor',
-              background: level === label ? 'var(--accent, #b2eb46)' : 'transparent',
-              color: level === label ? '#101510' : 'inherit', fontWeight: 650 }}>
-            {label}<br /><span style={{ fontWeight: 400 }}>{count} × 20</span>
-          </button>)}
-      </div>
-      <div className="muted small" aria-live="polite">{levels[level] * 20} повторений · Отдых 2:00 между подходами</div>
-    </>}
+    {choosing && <PushupPicker level={level} select={select} />}
     {built.entries.length
       ? <ol className="list preview-list" style={{ margin: '12px 0 16px' }} aria-label={t('In this workout')}>
         {built.entries.map((e, i) => {
@@ -204,3 +193,18 @@ function Preview({ ids, close, opts = {} }) {
   </>
 }
 export const previewSheet = (ids, opts = {}) => ui().openSheet(close => <Preview ids={[].concat(ids || [])} close={close} opts={opts} />)
+
+export function PushupPicker({ level, select }) {
+  return <div style={{ marginBottom: 16 }}>
+      <div role="group" aria-label="Сложность" style={{ display: 'flex', gap: 6, margin: '16px 0 8px' }}>
+        {Object.entries(levels).map(([label, count]) =>
+          <button key={label} type="button" aria-pressed={level === label} onClick={() => select(label)}
+            style={{ flex: 1, padding: '12px 0', borderRadius: 14, border: '1px solid currentColor',
+              background: level === label ? 'var(--green, #b2eb46)' : 'transparent',
+              color: level === label ? '#101510' : 'inherit', fontSize: 15, minWidth: 0, fontWeight: 650 }}>
+            {label}<br /><span style={{ fontWeight: 400 }}>{count} × 20</span>
+          </button>)}
+      </div>
+      <div className="muted small" aria-live="polite">{levels[level] * 20} повторений · Отдых 2:00 между подходами</div>
+  </div>
+}
