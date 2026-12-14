@@ -1,4 +1,4 @@
-import { homePushups, levels } from '../lib/home-pushups.js'
+import { homePushups, levels, pushupReps } from '../lib/home-pushups.js'
 import { startRoutineNow, PushupPicker } from '../components/StartSheets.jsx'
 import { routineKind, kindColor, kindIcon, KINDS } from '../lib/workout-kind.js'
 import { kindLabel } from '../components/KindTag.jsx'
@@ -519,7 +519,7 @@ export default function RoutineEdit() {
     </div>
 
     {/* Train it now, straight from its page. */}
-    {mode && <PushupPicker level={mode} select={level => choose({ id, level })} />}
+    {mode && <PushupPicker routine={r} level={mode} select={level => choose({ id, level })} />}
     <Button variant="primary" icon="play" data-routine-start style={{ marginBottom: 16 }} onClick={() => mode ? startRoutineNow(id, { pushupLevel: mode }) : startRoutineNow(id)}>{t('Start workout')}</Button>
 
     <div className="sect-b" style={{ marginBottom: 16 }}>
@@ -597,7 +597,7 @@ export default function RoutineEdit() {
           <span className="routine-grip" data-drag-handle aria-hidden="true" title={t('Reorder exercises')}><Icon name="grip" /></span>
           {ssPos.has(i) && <span className="ss-pos" aria-label={t('Superset position {0}', ssPos.get(i))}>{ssPos.get(i)}</span>}
           <Thumb ex={ex} />
-          <button type="button" className="grow item-open tap-main" data-row-open aria-haspopup="dialog" onClick={openEx}><span className={`tt ${exerciseNameClass(ex)}`}>{exerciseNameFor(ex)}</span><span className="ss">{mode ? `${levels[mode]} × 20 · 2:00` : exLine(viewTarget(S, e.id, e), exUnitOf(S, e.id), speedUnitOf(S))}</span>
+          <button type="button" className="grow item-open tap-main" data-row-open aria-haspopup="dialog" onClick={openEx}><span className={`tt ${exerciseNameClass(ex)}`}>{exerciseNameFor(ex)}</span><span className="ss">{mode ? `${levels[mode]} × ${pushupReps(S.workouts, r, mode)} · 2:00` : exLine(viewTarget(S, e.id, e), exUnitOf(S, e.id), speedUnitOf(S))}</span>
             {e.note && <span className="small dim" style={{ marginTop: 2 }}>{e.note}</span>}</button>
           {noEquip && <span className="tag" style={{ color: 'var(--orange-ink)', borderColor: 'var(--orange)' }} title={t('Needs {0}, which isn’t in your active profile', t(ex.eq))}><Icon name="warning" /></span>}
           {/* One rail (P4): the superset link beside the two move buttons, each a finger-sized

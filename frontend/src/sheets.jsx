@@ -4118,7 +4118,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
   }
   const all = S()
   const st = kindView(all, kind)
-  const built = withPushups(buildCombinedEntries(st, routineIds), pushupLevel)
+  const built = withPushups(buildCombinedEntries(st, routineIds), pushupLevel, all.workouts)
   const { routineIds: rids, routines } = built
   // The leftovers keep their own routine's `rid`, so the history reads them back per routine;
   // the session stays today's (routineIds), so the plan and the queue count today only.

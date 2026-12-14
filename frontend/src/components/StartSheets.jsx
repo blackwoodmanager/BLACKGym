@@ -1,4 +1,4 @@
-import { homePushups, levels, withPushups } from '../lib/home-pushups.js'
+import { homePushups, levels, pushupReps, withPushups } from '../lib/home-pushups.js'
 import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
 import Icon from './Icon.jsx'
 import { useMemo, useState } from 'react'
@@ -159,7 +159,7 @@ function Preview({ ids, close, opts = {} }) {
   const st = useMemo(() => kindView(all, kind), [all, kind])
   const base = useMemo(() => buildCombinedEntries(st, ids), [st, ids])
   const [level, select] = useState(opts.pushupLevel || 'Light')
-  const built = withPushups(base, level)
+  const built = withPushups(base, level, all.workouts)
   const choosing = built !== base
   const name = built.routines.length ? deriveSessionName(built.routines.map(r => r.name)) : t('Freestyle')
   const speedUnit = speedUnitOf(st)
@@ -173,7 +173,7 @@ function Preview({ ids, close, opts = {} }) {
       </div>
       <MiniBodyMap routines={built.routines} body={st.body} />
     </div>
-    {choosing && <PushupPicker level={level} select={select} />}
+    {choosing && <PushupPicker routine={base.routines[0]} level={level} select={select} />}
     {built.entries.length
       ? <ol className="list preview-list" style={{ margin: '12px 0 16px' }} aria-label={t('In this workout')}>
         {built.entries.map((e, i) => {
@@ -194,7 +194,9 @@ function Preview({ ids, close, opts = {} }) {
 }
 export const previewSheet = (ids, opts = {}) => ui().openSheet(close => <Preview ids={[].concat(ids || [])} close={close} opts={opts} />)
 
-export function PushupPicker({ level, select }) {
+export function PushupPicker({ routine, level, select }) {
+  const workouts = useStore(s => s.S.workouts)
+  const reps = label => pushupReps(workouts, routine, label)
   return <div style={{ marginBottom: 16 }}>
       <div role="group" aria-label="Сложность" style={{ display: 'flex', gap: 6, margin: '16px 0 8px' }}>
         {Object.entries(levels).map(([label, count]) =>
@@ -202,9 +204,9 @@ export function PushupPicker({ level, select }) {
             style={{ flex: 1, padding: '12px 0', borderRadius: 14, border: '1px solid currentColor',
               background: level === label ? 'var(--green, #b2eb46)' : 'transparent',
               color: level === label ? '#101510' : 'inherit', fontSize: 15, minWidth: 0, fontWeight: 650 }}>
-            {label}<br /><span style={{ fontWeight: 400 }}>{count} × 20</span>
+            {label}<br /><span style={{ fontWeight: 400 }}>{count} × {reps(label)}</span>
           </button>)}
       </div>
-      <div className="muted small" aria-live="polite">{levels[level] * 20} повторений · Отдых 2:00 между подходами</div>
+      <div className="muted small" aria-live="polite">{levels[level] * reps(level)} всего · Отдых 2:00 между подходами</div>
   </div>
 }
