@@ -153,6 +153,7 @@ export default function Home() {
       <button className="iconbtn" data-tour="settings-gear" onClick={() => nav('/settings')} aria-label={trouble ? t('Settings') + ', ' + t('Connection problem') : t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
     </div>
     <TrainerNotice />
+    {!S.active && <Button variant="tinted" icon="play" style={{ marginBottom:14 }} onClick={() => nav('/plan?legs=1')}>Ноги без приседа · Light / Medium / Hard</Button>}
 
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}

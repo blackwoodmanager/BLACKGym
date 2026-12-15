@@ -3,7 +3,7 @@ import { startRoutineNow } from '../components/StartSheets.jsx'
 import { kindsOn, routineKind, kindColor } from '../lib/workout-kind.js'
 import { KindTag } from '../components/KindTag.jsx'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { DAYN, DAYS, weekOrder, weekStartOf, uid, exCount, routineCount, todayISO, fmtDate } from '../lib/format.js'
@@ -148,6 +148,7 @@ export default function Plan() {
   const coachMode = useStore(s => s.coachLocal?.mode)
   const user = useStore(s => s.user)
   const fileRef = useRef(null)
+  const legsOpen = new URLSearchParams(useLocation().search).get('legs') === '1'
   const [view, setViewState] = useState(readView)
   const setView = v => {
     setViewState(v)
@@ -194,7 +195,7 @@ export default function Plan() {
       </div>
     </div>
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
-    <LegDay S={S} />
+    {legsOpen ? <LegDay S={S} /> : <Button icon="play" variant="tinted" style={{ marginBottom:14 }} onClick={() => nav('/plan?legs=1')}>Ноги без приседа · Выбрать режим</Button>}
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />
     {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
@@ -550,9 +551,9 @@ function Routines({ S, update, nav }) {
 function LegDay({ S }) {
   const [level, setLevel] = useState('Light')
   const { press, lunges, calves } = legLevels[level]
-  if (S.unit === 'lb' || ['0739','0336','0417'].some(id => S.exUnit?.[id]?.unit === 'lb')) return null
-  return <details className="sect-b" style={{ padding:14, marginBottom:14 }}>
-    <summary style={{ cursor:'pointer', fontWeight:600 }}>Ноги без приседа · {level}</summary>
+  const pounds = S.unit === 'lb' || ['0739','0336','0417'].some(id => S.exUnit?.[id]?.unit === 'lb')
+  return <section className="card" style={{ padding:14, marginBottom:14 }}>
+    <h3>Ноги без приседа</h3>
     <div style={{ marginTop:12 }}>
       <Segmented value={level} onChange={setLevel} options={Object.keys(legLevels).map(label => ({ value:label, label }))} />
       <div style={{ display:'grid', gap:10, margin:'14px 0', lineHeight:1.45 }}>
@@ -564,10 +565,10 @@ function LegDay({ S }) {
         <div><strong>Подъёмы на носки</strong> · 3 × {calves[1]}<br />
           <span className="muted small">Гантели по {calves[0]} кг · отдых 2 мин между подходами</span></div>
       </div>
-      {S.active ? <div>Тренировка уже идёт</div> :
+      {pounds ? <div>Для этого плана переключи вес на кг в настройках приложения и упражнений.</div> : S.active ? <div>Тренировка уже идёт</div> :
         <Button variant="primary" icon="play" onClick={() => {
           if (!useStore.getState().S.active) startFlow([], { kind:'gym', legLevel:level })
         }}>Начать · {level}</Button>}
     </div>
-  </details>
+  </section>
 }

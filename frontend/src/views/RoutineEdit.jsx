@@ -519,6 +519,7 @@ export default function RoutineEdit() {
     </div>
 
     {/* Train it now, straight from its page. */}
+    {/ног[иа]|жим ног|leg day|legs/i.test(r.name) && <Button variant="tinted" style={{ marginBottom:12 }} onClick={() => nav('/plan?legs=1')}>Ноги без приседа · Выбрать режим</Button>}
     {mode && <PushupPicker routine={r} level={mode} select={level => choose({ id, level })} />}
     <Button variant="primary" icon="play" data-routine-start style={{ marginBottom: 16 }} onClick={() => mode ? startRoutineNow(id, { pushupLevel: mode }) : startRoutineNow(id)}>{t('Start workout')}</Button>
 
