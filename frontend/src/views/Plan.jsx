@@ -1,3 +1,4 @@
+import { legLevels } from '../lib/leg-day.js'
 import { startRoutineNow } from '../components/StartSheets.jsx'
 import { kindsOn, routineKind, kindColor } from '../lib/workout-kind.js'
 import { KindTag } from '../components/KindTag.jsx'
@@ -9,7 +10,7 @@ import { DAYN, DAYS, weekOrder, weekStartOf, uid, exCount, routineCount, todayIS
 import { t } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import {
-  dayAssignSheet, starterPlanSheet, confirmSheet, menuSheet,
+  startFlow, dayAssignSheet, starterPlanSheet, confirmSheet, menuSheet,
   planHasRoutines, exportPlanFile, printWholePlan, importPlanFile,
 } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -193,6 +194,7 @@ export default function Plan() {
       </div>
     </div>
     <input ref={fileRef} type="file" accept="application/json,.json" onChange={pickFile} hidden />
+    <LegDay S={S} />
     <Segmented className="plan-views" tour="plan-views" value={view} onChange={setView}
       options={[{ value: 'schedule', label: t('Schedule') }, { value: 'routines', label: t('Routines') }]} />
     {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
@@ -543,4 +545,29 @@ function Routines({ S, update, nav }) {
       </EmptyState>
     </>}
   </>
+}
+
+function LegDay({ S }) {
+  const [level, setLevel] = useState('Light')
+  const { press, lunges, calves } = legLevels[level]
+  if (S.unit === 'lb' || ['0739','0336','0417'].some(id => S.exUnit?.[id]?.unit === 'lb')) return null
+  return <details className="sect-b" style={{ padding:14, marginBottom:14 }}>
+    <summary style={{ cursor:'pointer', fontWeight:600 }}>Ноги без приседа · {level}</summary>
+    <div style={{ marginTop:12 }}>
+      <Segmented value={level} onChange={setLevel} options={Object.keys(legLevels).map(label => ({ value:label, label }))} />
+      <div style={{ display:'grid', gap:10, margin:'14px 0', lineHeight:1.45 }}>
+        <div><strong>Жим платформы</strong> · кг × повторы<br />
+          <span className="muted small">Разминка {press[0].join(' × ')}</span><br />
+          {press.slice(1).map(row => row.join(' × ')).join(' · ')}</div>
+        <div><strong>Выпады</strong> · 3 × {lunges[1]}<br />
+          <span className="muted small">По {lunges[1]/2} на ногу · гантели по {lunges[0]} кг</span></div>
+        <div><strong>Подъёмы на носки</strong> · 3 × {calves[1]}<br />
+          <span className="muted small">Гантели по {calves[0]} кг · отдых 2 мин между подходами</span></div>
+      </div>
+      {S.active ? <div>Тренировка уже идёт</div> :
+        <Button variant="primary" icon="play" onClick={() => {
+          if (!useStore.getState().S.active) startFlow([], { kind:'gym', legLevel:level })
+        }}>Начать · {level}</Button>}
+    </div>
+  </details>
 }

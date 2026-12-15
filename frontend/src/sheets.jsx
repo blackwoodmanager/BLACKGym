@@ -1,3 +1,4 @@
+import { legSession, legLevels } from './lib/leg-day.js'
 import { withPushups } from './lib/home-pushups.js'
 import { tempoSheet } from './components/Tempo.jsx'
 import { useCircuit } from './store/useCircuit.js'
@@ -4106,7 +4107,8 @@ function dailyCheckinSheet(routineIds, opts) {
 }
 // `opts` from the Apple Watch (lib/watch-sync.js): a session started there keeps the watch's id,
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
-export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, pushupLevel = null, kind: asKind = null } = {}) {
+export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null, pushupLevel = null, legLevel = null, kind: asKind = null } = {}) {
+  if (legLevel && (S().active || !Object.hasOwn(legLevels, legLevel))) return
   // Home and gym are two histories (lib/workout-kind.js): the session is built from its own
   // kind's, so "last time" and the progression never read the other's. The kind is the one picked
   // at the start, else the routine's own, else the active place's.
@@ -4123,7 +4125,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
   // The leftovers keep their own routine's `rid`, so the history reads them back per routine;
   // the session stays today's (routineIds), so the plan and the queue count today only.
   const first = leadEntries(st, lead)
-  const entries = first.length ? [...first, ...built.entries] : built.entries
+  const entries = legLevel ? legSession(legLevel) : first.length ? [...first, ...built.entries] : built.entries
   const startAt = Number.isFinite(start) && start > 0 ? start : Date.now()
   update(s => {
     s.active = {
@@ -4131,7 +4133,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null, lead = n
       // A session tracks its routines as a list; per-entry `rid` carries which one each
       // exercise came from. No top-level `excludeFromProgression` — per-entry `noProg` does it.
       routineIds: rids,
-      name: routines.length ? deriveSessionName(routines.map(r => r.name)) : first.length ? deriveSessionName(lead.routines.map(r => r.name)) : t('Freestyle'),
+      name: legLevel ? "Ноги без приседа · " + legLevel : routines.length ? deriveSessionName(routines.map(r => r.name)) : first.length ? deriveSessionName(lead.routines.map(r => r.name)) : t('Freestyle'),
       bw: bw || null, cur: 0, entries,
       // Snapshot the layout at start so the header ⋮ can change it for this session only —
       // changing the saved default (Settings → Workout view) mid-session leaves it alone.
