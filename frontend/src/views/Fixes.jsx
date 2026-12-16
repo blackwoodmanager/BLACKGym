@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../store/useUI.js'
 import { useLang } from '../lib/i18n.js'
 import { fmtAgo } from '../lib/format.js'
-import { actFeedback, feedbackCopy, groupItems, stageLabel } from '../lib/feedback.js'
+import { FEEDBACK_MAX_SHOTS, actFeedback, feedbackCopy, groupItems, pastedImageFiles, stageLabel, uploadFeedbackShot } from '../lib/feedback.js'
 import { refreshFixes, useFixes } from '../lib/feedback-fixes.js'
 import { confirmSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
@@ -25,13 +25,50 @@ function Card({ it, c }) {
   const [mode, setMode] = useState(null)   // 'rework' while the reason is written
   const [note, setNote] = useState('')
   const [reply, setReply] = useState('')
+  const [shots, setShots] = useState([])
+  const shotsRef = useRef(shots)
+  shotsRef.current = shots
+  const seq = useRef(0)
+  const clearShots = () => {
+    shotsRef.current.forEach(s => { try { if (s.preview) URL.revokeObjectURL(s.preview) } catch { /* ignore */ } })
+    setShots([])
+  }
+  useEffect(() => () => { shotsRef.current.forEach(s => { try { if (s.preview) URL.revokeObjectURL(s.preview) } catch { /* ignore */ } }) }, [])
+  const addReworkFiles = files => {
+    const imgs = Array.from(files || []).filter(f => f && String(f.type || '').toLowerCase().startsWith('image/'))
+    if (!imgs.length) return
+    const free = Math.max(0, FEEDBACK_MAX_SHOTS - shotsRef.current.length)
+    if (!free) { toast(c.shotFull); return }
+    for (const file of imgs.slice(0, free)) {
+      let preview = null
+      try { preview = URL.createObjectURL(file) } catch { /* ignore */ }
+      const key = 'r' + (++seq.current)
+      setShots(prev => [...prev, { key, name: file.name || 'screenshot.png', preview, state: 'up', id: null }])
+      uploadFeedbackShot(file).then(
+        res => setShots(prev => prev.map(s => s.key === key ? { ...s, state: 'ok', id: res.id, name: res.name } : s)),
+        e => setShots(prev => prev.map(s => s.key === key ? { ...s, state: 'err', errKind: e?.kind || 'shotFail' } : s))
+      )
+    }
+    if (imgs.length > free) toast(c.shotFull)
+  }
+  const removeReworkShot = key => setShots(prev => {
+    const gone = prev.find(s => s.key === key)
+    try { if (gone?.preview) URL.revokeObjectURL(gone.preview) } catch { /* ignore */ }
+    return prev.filter(s => s.key !== key)
+  })
+  const onReworkPaste = e => {
+    const files = pastedImageFiles(e.clipboardData)
+    if (!files.length) return
+    e.preventDefault()
+    addReworkFiles(files)
+  }
 
   const run = async (args, ok) => {
     if (busy) return
     setBusy(true)
     try {
       await actFeedback({ id: it.id, ...args })
-      toast(ok); setMode(null); setNote(''); setReply('')
+      toast(ok); setMode(null); setNote(''); setReply(''); clearShots()
     } catch (e) {
       toast(e.kind === 'stage' ? c.changed : e.kind === 'busy' ? c.busy : e.kind === 'offline' ? c.offline : c.actFail)
     } finally {
@@ -67,10 +104,21 @@ function Card({ it, c }) {
       {(it.stage === 'review' || it.stage === 'staged') && <div className="fx-review">
         {it.stage === 'review' && <p className="muted small">{c.checkHint}</p>}
         {mode === 'rework' ? <>
-          <textarea className="input" rows={3} maxLength={1000} autoFocus placeholder={c.reworkWhy} aria-label={c.reworkWhy} value={note} onChange={e => setNote(e.target.value)} />
+          <textarea className="input" rows={3} maxLength={1000} autoFocus placeholder={c.reworkWhy} aria-label={c.reworkWhy} value={note} onPaste={onReworkPaste} onChange={e => setNote(e.target.value)} />
+          <p className="fb-hint">{c.shotHint}</p>
+          {shots.length > 0 && <ul className="fb-shots" aria-label={c.shots}>
+            {shots.map(s => <li key={s.key} className={'fb-shot' + (s.state === 'err' ? ' is-err' : s.state === 'up' ? ' is-up' : '')}>
+              {s.preview && <img src={s.preview} alt={s.name} />}
+              {s.state === 'up' && <span className="fb-shot-st" role="status">{c.shotUp}</span>}
+              {s.state === 'err' && <span className="fb-shot-st is-err" role="alert" title={c[s.errKind] || c.shotFail}>!</span>}
+              <button type="button" className="fb-shot-rm" onClick={() => removeReworkShot(s.key)} aria-label={c.remove}><Icon name="xmark" /></button>
+            </li>)}
+          </ul>}
+          {shots.some(s => s.state === 'err') && <p className="fb-err" role="alert">{c[shots.find(s => s.state === 'err')?.errKind] || c.shotFail}</p>}
           <div className="fx-opts">
-            <Button variant="plain" disabled={busy} onClick={() => { setMode(null); setNote('') }}>{c.markStop}</Button>
-            <Button variant="primary" disabled={busy || !note.trim()} onClick={() => run({ action: 'rework', note: note.trim() }, c.sentBack)}>{c.reworkSend}</Button>
+            <Button variant="plain" disabled={busy} onClick={() => { setMode(null); setNote(''); clearShots() }}>{c.markStop}</Button>
+            <Button variant="primary" disabled={busy || shots.some(s => s.state === 'up') || (!note.trim() && !shots.some(s => s.state === 'ok' && s.id))}
+              onClick={() => run({ action: 'rework', note: note.trim(), attachments: shots.filter(s => s.state === 'ok' && s.id).map(s => s.id) }, c.sentBack)}>{c.reworkSend}</Button>
           </div>
         </> : <div className="fx-opts">
           {it.stage === 'review' && <Button variant="primary" icon="check" disabled={busy} onClick={() => run({ action: 'accept' }, c.accepted)}>{c.accept}</Button>}

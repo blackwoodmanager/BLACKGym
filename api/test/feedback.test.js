@@ -3,7 +3,7 @@
 // and the key never reaching a client are covered in feedback-route.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feedbackConfig, parseFeedback, forwardFeedback, listFeedback, actOnFeedback, parseAct, parseMarks, cleanItem, FeedbackError, MAX_TEXT, MAX_MARKS } from '../feedback.js';
+import { feedbackConfig, parseFeedback, parseFeedbackUpload, uploadFeedbackImage, parseAttachmentIds, forwardFeedback, listFeedback, actOnFeedback, parseAct, parseMarks, cleanItem, FeedbackError, MAX_TEXT, MAX_MARKS, MAX_ATTACHMENTS } from '../feedback.js';
 
 const TOKEN = 'k'.repeat(40);
 const ENV = { ORCH_FEEDBACK_URL: 'https://orch.example.com/', ORCH_FEEDBACK_TOKEN: TOKEN };
@@ -175,4 +175,42 @@ test('batches: switching urgency and releasing the batch go on to the orchestrat
   assert.equal(sent.force, true);
   await actOnFeedback({ config: cfg, act: parseAct({ action: 'urgent', id: ID, urgent: false }), fetchImpl });
   assert.deepEqual(sent, { app: 'blackgym', action: 'urgent', id: ID, urgent: false });
+});
+
+const PNG_1X1 = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex').toString('base64');
+const ATT = 'a-1700000000000-12345678';
+
+test('screenshots: upload validation, forwarding, and requests or rework with attachments', async () => {
+  const up = parseFeedbackUpload({ name: '../shot.png', mime: 'image/png', data: PNG_1X1 });
+  assert.equal(up.name, '_shot.png');
+  assert.equal(up.mime, 'image/png');
+  assert.equal(parseFeedbackUpload({ mime: 'image/png', data: PNG_1X1 }).name, 'screenshot.png');
+  for (const bad of [
+    null,
+    { mime: 'image/svg+xml', data: PNG_1X1 },
+    { mime: 'image/png', data: '' },
+    { mime: 'image/png', data: Buffer.from('not a png').toString('base64') },
+    { mime: 'image/jpeg', data: PNG_1X1 }
+  ]) {
+    assert.throws(() => parseFeedbackUpload(bad), e => e instanceof FeedbackError && e.status === 400);
+  }
+  assert.deepEqual(parseAttachmentIds([ATT, ATT]), [ATT]);
+  assert.throws(() => parseAttachmentIds('bad'), e => e.status === 400);
+  assert.throws(() => parseAttachmentIds(['bad-id']), e => e.status === 400);
+  assert.throws(() => parseAttachmentIds(Array.from({ length: MAX_ATTACHMENTS + 1 }, (_, i) => `a-170000000000${i}-12345678`)), e => e.status === 400);
+  assert.deepEqual(parseFeedback({ attachments: [ATT] }).attachments, [ATT]);
+  assert.deepEqual(parseAct({ action: 'rework', id: ID, attachments: [ATT] }).attachments, [ATT]);
+
+  let sent;
+  const fetchImpl = async (u, init) => { sent = JSON.parse(init.body); return { status: 200, ok: true, json: async () => ({ ok: true, id: ATT, name: '_shot.png', mime: 'image/png', size: 67 }) }; };
+  const uploaded = await uploadFeedbackImage({ config: cfg, upload: up, fetchImpl });
+  assert.deepEqual(sent, { app: 'blackgym', action: 'upload', name: '_shot.png', mime: 'image/png', data: PNG_1X1 });
+  assert.deepEqual(uploaded, { id: ATT, name: '_shot.png', mime: 'image/png', size: 67 });
+  await assert.rejects(uploadFeedbackImage({ config: cfg, upload: up, fetchImpl: reply(200, { ok: true, id: 'bad' }) }), e => e.status === 502);
+
+  await forwardFeedback({ config: cfg, fb: parseFeedback({ attachments: [ATT] }), user: { id: 'u1', name: 'Ada' }, fetchImpl: async (u, init) => { sent = JSON.parse(init.body); return { status: 200, ok: true, json: async () => ({ ok: true, id: 'fa-1-abc' }) }; } });
+  assert.deepEqual(sent.attachments, [ATT]);
+
+  await actOnFeedback({ config: cfg, act: parseAct({ action: 'rework', id: ID, attachments: [ATT] }), fetchImpl: async (u, init) => { sent = JSON.parse(init.body); return { status: 200, ok: true, json: async () => ({ ok: true, stage: 'queued' }) }; } });
+  assert.deepEqual(sent, { app: 'blackgym', action: 'rework', id: ID, attachments: [ATT] });
 });

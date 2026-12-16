@@ -328,7 +328,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.5</span>
-    <span>180 endpoints</span>
+    <span>181 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -6445,6 +6445,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">attachments</span>
+    <span class="p-type">string[]</span>
+    <span class="p-desc">Screenshot ids uploaded through <code>POST /api/feedback/upload</code>.</span>
+  </div>
+  <div class="prow">
     <span class="p-name">requestId</span>
     <span class="p-type">string</span>
     <span class="p-desc">Makes a retry harmless; the orchestrator queues one task per id.</span>
@@ -6536,6 +6541,68 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-postFeedbackUpload">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/feedback/upload</code><span class="ep-chip admin">admin</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Upload a screenshot for a bug-button request</span>
+  </summary>
+  <div class="ep-body">
+<p>Passes one image (PNG, JPEG, GIF or WebP, up to 3 MB, base64) to the orchestrator before the request or rework is submitted. The returned <code>id</code> goes in <code>attachments</code> on <code>POST /api/feedback</code> or <code>POST /api/feedback/act</code> (<code>rework</code>). Admin only.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string <span class="p-hint">(&le; 120 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">mime<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;image/png&quot; | &quot;image/jpeg&quot; | &quot;image/gif&quot; | &quot;image/webp&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">data<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Base64-encoded image bytes (up to 3 MB decoded).</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Uploaded.<span class="r-sig">{ ok: boolean, id: string, name: string, mime: string, size: integer }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">Unsupported image type, corrupt signature, empty or over 3 MB.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Not an admin.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">The orchestrator's hourly limit.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">502</span>
+    <span class="p-desc">The orchestrator did not answer or refused.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">503</span>
+    <span class="p-desc">Not set up on this server (<code>code</code>: feedback-off).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-postFeedbackAct">
   <summary>
     <span class="m post">POST</span>
@@ -6582,6 +6649,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">text</span>
     <span class="p-type">string <span class="p-hint">(&le; 1000 chars)</span></span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">attachments</span>
+    <span class="p-type">string[]</span>
+    <span class="p-desc">For <code>rework</code>, screenshot ids from <code>POST /api/feedback/upload</code>.</span>
   </div>
 </div>
 <pre><code>{

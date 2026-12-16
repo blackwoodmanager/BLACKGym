@@ -16,9 +16,20 @@ export const KINDS = ['bug', 'idea'];
 const CONTEXT = [['route', 120], ['version', 40], ['platform', 40], ['lang', 20], ['theme', 20], ['screen', 20], ['userAgent', 200]];
 
 export const MAX_MARKS = 10;
+export const MAX_ATTACHMENTS = 8;
+export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const STAGES = ['queued', 'running', 'waiting', 'staged', 'shipping', 'review', 'closed', 'failed', 'cancelled', 'paused'];
 export const ACTIONS = ['accept', 'rework', 'reply', 'cancel', 'urgent', 'release'];
 const ID = /^fa-\d{10,16}-[0-9a-f]{6}$/;
+const ATT_ID = /^a-\d{10,15}-[0-9a-f]{8}$/;
+
+const IMAGE_SIGNATURES = {
+  'image/png': b => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  'image/jpeg': b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8,
+  'image/gif': b => b.length > 6 && b.subarray(0, 3).toString('latin1') === 'GIF',
+  'image/webp': b => b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'
+};
 
 export class FeedbackError extends Error {
   constructor(status, message, code) { super(message); this.status = status; this.code = code; }
@@ -39,6 +50,33 @@ export function feedbackConfig(env = process.env) {
 
 const line = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
+/** Attachment ids returned by POST /api/feedback/upload, deduplicated and capped. */
+export function parseAttachmentIds(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new FeedbackError(400, 'attachments must be a list');
+  if (list.length > MAX_ATTACHMENTS) throw new FeedbackError(400, `at most ${MAX_ATTACHMENTS} attachments`);
+  const ids = [...new Set(list.map(v => (typeof v === 'string' ? v : '')))];
+  if (!ids.every(id => ATT_ID.test(id))) throw new FeedbackError(400, 'bad attachment id');
+  return ids;
+}
+
+/** One screenshot upload { name, mime, data (base64) } checked before it goes to the orchestrator. */
+export function parseFeedbackUpload(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const mime = String(b.mime || '').toLowerCase().split(';')[0].trim();
+  if (!IMAGE_TYPES.includes(mime)) throw new FeedbackError(400, 'only PNG, JPEG, GIF or WebP images are supported');
+  const data = typeof b.data === 'string' ? b.data.trim() : '';
+  if (!data) throw new FeedbackError(400, 'image data required');
+  if (data.length > Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 8) throw new FeedbackError(400, 'image is too large');
+  const buf = Buffer.from(data, 'base64');
+  if (!buf.length) throw new FeedbackError(400, 'image data required');
+  if (buf.length > MAX_IMAGE_BYTES) throw new FeedbackError(400, 'image is too large');
+  if (!IMAGE_SIGNATURES[mime](buf)) throw new FeedbackError(400, 'image contents do not match its type');
+  const ext = mime === 'image/jpeg' ? 'jpg' : mime.slice('image/'.length);
+  const name = String(b.name || '').replace(/[\\/\u0000-\u001f\u007f"]/g, '_').replace(/^\.+/, '').trim().slice(0, 120) || `screenshot.${ext}`;
+  return { name, mime, data: buf.toString('base64') };
+}
+
 /** What the app sent → what is forwarded. Anything not named here is dropped. */
 export function parseFeedback(body) {
   const b = body && typeof body === 'object' ? body : {};
@@ -46,7 +84,8 @@ export function parseFeedback(body) {
   if (!KINDS.includes(kind)) throw new FeedbackError(400, 'kind must be bug or idea');
   const text = String(b.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
   const marks = parseMarks(b.marks);
-  if (!text && !marks.some(m => m.note)) throw new FeedbackError(400, 'text or a marked place with a note required');
+  const attachments = parseAttachmentIds(b.attachments);
+  if (!text && !marks.some(m => m.note) && !attachments.length) throw new FeedbackError(400, 'text, a marked place with a note, or a screenshot required');
   if (b.urgent !== undefined && typeof b.urgent !== 'boolean') throw new FeedbackError(400, 'urgent must be true or false');
   if (text.length > MAX_TEXT) throw new FeedbackError(400, `text is limited to ${MAX_TEXT} characters`);
   const requestId = b.requestId === undefined ? '' : String(b.requestId);
@@ -54,7 +93,7 @@ export function parseFeedback(body) {
   const c = b.context && typeof b.context === 'object' && !Array.isArray(b.context) ? b.context : {};
   const context = {};
   for (const [k, max] of CONTEXT) { const v = line(c[k], max); if (v) context[k] = v; }
-  return { kind, text, requestId, context, marks, ...(typeof b.urgent === 'boolean' ? { urgent: b.urgent } : {}) };
+  return { kind, text, requestId, context, marks, attachments, ...(typeof b.urgent === 'boolean' ? { urgent: b.urgent } : {}) };
 }
 
 const int = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
@@ -115,6 +154,17 @@ async function call({ config, payload, fetchImpl = globalThis.fetch, timeoutMs =
 
 const https = v => (typeof v === 'string' && /^https:\/\//.test(v) && v.length <= 500 ? v : null);
 
+/** Sends one screenshot to the orchestrator before a request or rework is submitted. */
+export async function uploadFeedbackImage({ config, upload, fetchImpl, timeoutMs }) {
+  const data = await call({
+    config, fetchImpl, timeoutMs,
+    payload: { action: 'upload', name: upload.name, mime: upload.mime, data: upload.data }
+  });
+  const id = String(data.id ?? '');
+  if (!ATT_ID.test(id)) throw new FeedbackError(502, 'the orchestrator returned a bad attachment id', 'orchestrator-refused');
+  return { id, name: line(data.name, 120) || upload.name, mime: line(data.mime, 40) || upload.mime, size: int(data.size, 0, MAX_IMAGE_BYTES) ?? 0 };
+}
+
 /** Sends one request to the orchestrator. Resolves { id, link, duplicate }; rejects with FeedbackError. */
 export async function forwardFeedback({ config, fb, user, fetchImpl, timeoutMs }) {
   const data = await call({
@@ -123,6 +173,7 @@ export async function forwardFeedback({ config, fb, user, fetchImpl, timeoutMs }
       action: 'create', kind: fb.kind, text: fb.text,
       ...(fb.requestId ? { requestId: fb.requestId } : {}),
       ...(fb.marks?.length ? { marks: fb.marks } : {}),
+      ...(fb.attachments?.length ? { attachments: fb.attachments } : {}),
       // Urgent goes live at once; not urgent waits in the batch (the orchestrator decides when it is left out: bug yes, idea no).
       ...(typeof fb.urgent === 'boolean' ? { urgent: fb.urgent } : {}),
       context: fb.context,
@@ -186,10 +237,11 @@ export function parseAct(body) {
     return t;
   };
   const note = field(b.note, 1000, 'note'), choice = field(b.choice, 80, 'choice'), text = field(b.text, 1000, 'text');
-  if (action === 'rework' && !note) throw new FeedbackError(400, 'say what to fix');
+  const attachments = action === 'rework' ? parseAttachmentIds(b.attachments) : [];
+  if (action === 'rework' && !note && !attachments.length) throw new FeedbackError(400, 'say what to fix or attach a screenshot');
   if (action === 'reply' && !choice && !text) throw new FeedbackError(400, 'an answer is needed');
   if (action === 'urgent' && typeof b.urgent !== 'boolean') throw new FeedbackError(400, 'urgent must be true or false');
-  return { action, id, note, choice, text, ...(action === 'urgent' ? { urgent: b.urgent } : {}) };
+  return { action, id, note, choice, text, ...(attachments.length ? { attachments } : {}), ...(action === 'urgent' ? { urgent: b.urgent } : {}) };
 }
 
 /**
@@ -201,6 +253,6 @@ export async function actOnFeedback({ config, act, fetchImpl, timeoutMs }) {
     const data = await call({ config, fetchImpl, timeoutMs, payload: { action: 'release', ...(act.force ? { force: true } : {}) } });
     return { stage: null, count: Array.isArray(data.ids) ? data.ids.length : 0 };
   }
-  const data = await call({ config, fetchImpl, timeoutMs, payload: { action: act.action, id: act.id, ...(act.note ? { note: act.note } : {}), ...(act.choice ? { choice: act.choice } : {}), ...(act.text ? { text: act.text } : {}), ...(act.action === 'urgent' ? { urgent: act.urgent } : {}) } });
+  const data = await call({ config, fetchImpl, timeoutMs, payload: { action: act.action, id: act.id, ...(act.note ? { note: act.note } : {}), ...(act.choice ? { choice: act.choice } : {}), ...(act.text ? { text: act.text } : {}), ...(act.attachments?.length ? { attachments: act.attachments } : {}), ...(act.action === 'urgent' ? { urgent: act.urgent } : {}) } });
   return { stage: STAGES.includes(data.stage) ? data.stage : null };
 }
