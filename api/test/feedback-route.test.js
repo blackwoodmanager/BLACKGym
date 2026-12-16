@@ -68,6 +68,10 @@ async function startServer(t, extraEnv = {}) {
     const r = await fetch(`${h.api}/api/feedback/act`, { method: 'POST', headers: uid ? as(uid) : { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(body) });
     return { status: r.status, text: await r.text() };
   };
+  h.upload = async (uid, body) => {
+    const r = await fetch(`${h.api}/api/feedback/upload`, { method: 'POST', headers: uid ? as(uid) : { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(body) });
+    return { status: r.status, text: await r.text() };
+  };
   h.me = async uid => (await (await fetch(`${h.api}/api/me`, { headers: as(uid) })).json()).user;
   return h;
 }
@@ -175,4 +179,25 @@ test('an action: admins only, checked before it is sent, forwarded as given, and
   assert.equal(late.status, 409);
   assert.deepEqual([JSON.parse(late.text).code, JSON.parse(late.text).stage], ['wrong-stage', 'running']);
   assert.ok(!late.text.includes('secret'));
+});
+
+const PNG_1X1 = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082', 'hex').toString('base64');
+const ATT = 'a-1700000000000-12345678';
+
+test('screenshot upload: admins only, validated before forwarding, and its id reaches create', async t => {
+  const orch = await fakeOrchestrator(t, (_n, body) => body.action === 'upload'
+    ? { status: 200, body: { ok: true, id: ATT, name: body.name, mime: body.mime, size: 67 } }
+    : { status: 200, body: { ok: true, id: 'fa-1-abc', link: 'https://orch.example.com/#task-fa-1-abc' } });
+  const h = await startServer(t, { ORCH_FEEDBACK_URL: orch.url, ORCH_FEEDBACK_TOKEN: KEY });
+  assert.equal((await h.upload(null, { mime: 'image/png', data: PNG_1X1 })).status, 401);
+  assert.equal((await h.upload(MEMBER, { mime: 'image/png', data: PNG_1X1 })).status, 403);
+  assert.equal((await h.upload(ADMIN, { mime: 'image/svg+xml', data: PNG_1X1 })).status, 400);
+  assert.equal(orch.seen.length, 0);
+  const up = await h.upload(ADMIN, { name: 'paste.png', mime: 'image/png', data: PNG_1X1 });
+  assert.equal(up.status, 200, up.text);
+  assert.equal(JSON.parse(up.text).id, ATT);
+  assert.equal(orch.seen[0].body.action, 'upload');
+  const sent = await h.post(ADMIN, { kind: 'bug', attachments: [ATT] });
+  assert.equal(sent.status, 200, sent.text);
+  assert.deepEqual(orch.seen[1].body.attachments, [ATT]);
 });

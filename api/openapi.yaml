@@ -3590,7 +3590,7 @@ paths:
           application/json:
             schema:
               type: object
-              description: Either `text` or at least one mark with a note is required.
+              description: Either `text`, at least one mark with a note, or at least one uploaded screenshot (`attachments`) is required.
               properties:
                 kind: { type: string, enum: [bug, idea], default: bug }
                 urgent:
@@ -3619,6 +3619,11 @@ paths:
                       viewport:
                         type: object
                         properties: { w: { type: integer }, h: { type: integer } }
+                attachments:
+                  type: array
+                  maxItems: 8
+                  description: Screenshot ids uploaded through `POST /api/feedback/upload`.
+                  items: { type: string, pattern: '^a-\d{10,15}-[0-9a-f]{8}$' }
                 requestId:
                   type: string
                   pattern: '^[A-Za-z0-9_-]{8,64}$'
@@ -3688,6 +3693,46 @@ paths:
         '502': { description: 'The orchestrator did not answer or refused.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: 'Not set up on this server (`code`: feedback-off).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
+  /api/feedback/upload:
+    post:
+      tags: [admin]
+      operationId: postFeedbackUpload
+      summary: 'Admin: upload a screenshot for a bug-button request'
+      description: |
+        Passes one image (PNG, JPEG, GIF or WebP, up to 3 MB, base64) to the orchestrator before
+        the request or rework is submitted. The returned `id` goes in `attachments` on
+        `POST /api/feedback` or `POST /api/feedback/act` (`rework`). Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mime, data]
+              properties:
+                name: { type: string, maxLength: 120 }
+                mime: { type: string, enum: [image/png, image/jpeg, image/gif, image/webp] }
+                data: { type: string, description: Base64-encoded image bytes (up to 3 MB decoded). }
+      responses:
+        '200':
+          description: Uploaded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string, pattern: '^a-\d{10,15}-[0-9a-f]{8}$' }
+                  name: { type: string }
+                  mime: { type: string }
+                  size: { type: integer }
+        '400': { description: 'Unsupported image type, corrupt signature, empty or over 3 MB.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Not an admin., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: The orchestrator's hourly limit., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '502': { description: 'The orchestrator did not answer or refused.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: 'Not set up on this server (`code`: feedback-off).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
   /api/feedback/act:
     post:
       tags: [admin]
@@ -3717,6 +3762,11 @@ paths:
                 note: { type: string, maxLength: 1000 }
                 choice: { type: string, maxLength: 80 }
                 text: { type: string, maxLength: 1000 }
+                attachments:
+                  type: array
+                  maxItems: 8
+                  description: For `rework`, screenshot ids from `POST /api/feedback/upload`.
+                  items: { type: string, pattern: '^a-\d{10,15}-[0-9a-f]{8}$' }
             example: { action: rework, id: fa-1800000000000-a1b2c3, note: The button is there but does nothing. }
       responses:
         '200':
