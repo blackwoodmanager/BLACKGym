@@ -21,7 +21,8 @@
 //
 // Below the range is "room for more", never a failing grade.
 import { loadOfWorkouts, MUSCLE_NAME } from './muscles.js'
-import { weekKey, weekStartOf, todayISO } from './format.js'
+import { isoOf, weekKey, weekStartOf, todayISO } from './format.js'
+import { workoutDay } from './history.js'
 
 // The main groups, in body order, with their default [low, high] weekly working sets.
 export const DEFAULT_TARGETS = {
@@ -44,6 +45,7 @@ export const DEFAULT_TARGETS = {
 }
 export const TARGET_MUSCLES = Object.keys(DEFAULT_TARGETS)
 export const TARGET_MAX = 40
+export const ROLLING_DAYS = 30
 
 /** The `[low, high]` range of a muscle: the profile's own when it set one, else the default. */
 // Ranges saved before the 1.4.5 split (#638): "Shoulders" set the side and rear heads' (the ones
@@ -64,6 +66,14 @@ export const statusOf = (sets, [lo, hi]) => (sets < lo - 1e-9 ? 'below' : sets >
 /** Sets rounded for the screen: whole, or one decimal when the supporting-muscle share leaves one. */
 export const roundSets = n => Math.round((Number(n) || 0) * 10) / 10
 
+/** A weekly `[low, high]` range scaled proportionally to `days` days (rounded to whole sets). */
+export function scaledTarget(range, days = 7) {
+  if (!Array.isArray(range) || range.length !== 2) return null
+  const n = Math.max(1, Number(days) || 7)
+  const factor = n / 7
+  return [Math.round(range[0] * factor), Math.round(range[1] * factor)]
+}
+
 /**
  * Every main muscle's working sets this week against its range:
  * [{ slug, name, sets, lo, hi, status }], in body order. `today` pins the week for tests.
@@ -75,6 +85,28 @@ export function weeklyMuscleSets(S, today = todayISO()) {
   const load = loadOfWorkouts(workouts)
   return TARGET_MUSCLES.map(slug => {
     const [lo, hi] = targetOf(S, slug)
+    const sets = roundSets(load[slug] || 0)
+    return { slug, name: MUSCLE_NAME[slug], sets, lo, hi, status: statusOf(sets, [lo, hi]) }
+  })
+}
+
+/**
+ * Every main muscle's working sets over the last `days` calendar days (ending on `today`,
+ * inclusive) against its weekly range scaled to the same number of days:
+ * [{ slug, name, sets, lo, hi, status }], in body order. Independent of the week-start day.
+ */
+export function muscleSetsInDays(S, { days = ROLLING_DAYS, today = todayISO() } = {}) {
+  const n = Math.max(1, Math.round(Number(days) || ROLLING_DAYS))
+  const start = new Date(today + 'T12:00:00')
+  start.setDate(start.getDate() - (n - 1))
+  const since = isoOf(start)
+  const workouts = (S?.workouts || []).filter(w => {
+    const day = workoutDay(w)
+    return day != null && day >= since && day <= today
+  })
+  const load = loadOfWorkouts(workouts)
+  return TARGET_MUSCLES.map(slug => {
+    const [lo, hi] = scaledTarget(targetOf(S, slug), n)
     const sets = roundSets(load[slug] || 0)
     return { slug, name: MUSCLE_NAME[slug], sets, lo, hi, status: statusOf(sets, [lo, hi]) }
   })
