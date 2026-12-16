@@ -6,7 +6,7 @@ import { dateLocale } from '../lib/i18n-core.js'
 import { fmtDate, fmtNum, fmtVol, todayISO } from '../lib/format.js'
 import { isOn } from '../lib/modules.js'
 import { workoutsLeft } from '../lib/week-left.js'
-import { weeklyMuscleSets, mostRoom, roundSets, TARGET_MAX } from '../lib/muscle-targets.js'
+import { muscleSetsInDays, mostRoom, roundSets, ROLLING_DAYS, TARGET_MAX } from '../lib/muscle-targets.js'
 import { streakWeeks } from '../lib/history.js'
 import { weeklyBuckets, weekChange, OVERVIEW_WEEKS } from '../lib/desk-overview.js'
 import { WorkoutRow, workoutDetailSheet } from '../sheets.jsx'
@@ -19,8 +19,11 @@ import { deskCopy, fill } from './copy.js'
 // weight card…), so nothing Home does is missing here and nothing is built twice.
 
 const MUSCLE_ROWS = 6
+const MUSCLE_DAYS = ROLLING_DAYS
 // The bars share one scale: a muscle far past its range still fits, and the range stays readable.
-const scaleOf = rows => Math.max(24, ...rows.map(r => Math.min(TARGET_MAX, Math.max(r.hi, r.sets))))
+const MUSCLE_FLOOR = Math.round(24 * MUSCLE_DAYS / 7)
+const MUSCLE_CAP = Math.round(TARGET_MAX * MUSCLE_DAYS / 7)
+const scaleOf = rows => Math.max(MUSCLE_FLOOR, ...rows.map(r => Math.min(MUSCLE_CAP, Math.max(r.hi, r.sets))))
 
 function Kpi({ label, value, sub }) {
   return <div className="tile dk-kpi"><div className="l">{label}</div><div className="v">{value}</div>{sub && <div className="dk-kpi-s">{sub}</div>}</div>
@@ -59,9 +62,9 @@ function VolumeCard({ S, buckets, c }) {
   )
 }
 
-function MusclesCard({ S, c }) {
+function MusclesCard({ S, today, c }) {
   const [all, setAll] = useState(false)
-  const rows = useMemo(() => weeklyMuscleSets(S), [S])
+  const rows = useMemo(() => muscleSetsInDays(S, { days: MUSCLE_DAYS, today }), [S, today])
   const trained = rows.filter(r => r.sets > 0)
   const sorted = [...rows].sort((a, b) => b.sets - a.sets)
   const shown = all ? sorted : sorted.slice(0, MUSCLE_ROWS)
@@ -69,9 +72,9 @@ function MusclesCard({ S, c }) {
   const room = trained.length ? mostRoom(rows) : null
   const words = { in: c.inRange, below: c.below, above: c.above }
   return (
-    <section className="card dk-card" aria-label={c.musclesWeek}>
+    <section className="card dk-card" aria-label={c.muscles30d}>
       <div className="dk-card-h">
-        <h2>{c.musclesWeek}</h2>
+        <h2>{c.muscles30d}</h2>
         <span className="dk-legend">
           <span><i className="dk-lg-done" aria-hidden="true" />{c.done}</span>
           <span><i className="dk-lg-range" aria-hidden="true" />{c.range}</span>
@@ -124,7 +127,7 @@ export default function DeskHome() {
           {isOn(S, 'motivation') && <Kpi label={c.streak} value={streakWeeks(S, today)} />}
         </div>
         <VolumeCard S={S} buckets={buckets} c={c} />
-        <MusclesCard S={S} c={c} />
+        <MusclesCard S={S} today={today} c={c} />
         {recent.length > 0 && <section className="dk-card" aria-label={t('Recent workouts')}>
           <div className="dk-card-h">
             <h2>{t('Recent workouts')}</h2>
