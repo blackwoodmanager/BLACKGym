@@ -15,7 +15,7 @@ import * as coachConfig from './coach/config.js';
 import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { startCadence } from './coach/cadence.js';
-import { feedbackConfig, parseFeedback, forwardFeedback, listFeedback, parseAct, actOnFeedback, FeedbackError } from './feedback.js';
+import { feedbackConfig, parseFeedback, parseFeedbackUpload, uploadFeedbackImage, forwardFeedback, listFeedback, parseAct, actOnFeedback, FeedbackError } from './feedback.js';
 import { startWarmup } from './coach/warmup.js';
 import { dayReminderPush, nudgePush, restTimerPush, testPush } from './push-messages.js';
 import { reminderOf as checkinReminderOf, dueKeys as checkinDueKeys, dueKind as checkinDueKind, checkinPush } from './checkin-reminder.js';
@@ -3387,6 +3387,15 @@ const routes = {
     const gate = feedbackGate(req, res); if (!gate) return;
     try { json(res, 200, { ok: true, ...(await listFeedback({ config: gate.config })) }); }
     catch (e) { feedbackFailed(req, res, gate.user, e, false); }
+  },
+  'POST /api/feedback/upload': async (req, res) => {
+    const gate = feedbackGate(req, res); if (!gate) return;
+    try {
+      const upload = parseFeedbackUpload(await readBody(req));
+      const out = await uploadFeedbackImage({ config: gate.config, upload });
+      audit(req, 'feedback.upload', { user: gate.user, msg: upload.mime });
+      json(res, 200, { ok: true, ...out });
+    } catch (e) { feedbackFailed(req, res, gate.user, e); }
   },
   'POST /api/feedback/act': async (req, res) => {
     const gate = feedbackGate(req, res); if (!gate) return;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi } from 'vitest'
-import { FEEDBACK_MAX, FEEDBACK_IGNORE, SECTIONS, actFeedback, attentionCount, canGiveFeedback, currentContext, describeElement, feedbackContext, feedbackCopy, feedbackReady, groupItems, isHuge, listFeedback, listFixes, markFrom, urgentByDefault, newRequestId, selectorOf, sendFeedback, stageLabel, targetAt, wireMark } from './feedback.js'
-import { MAX_MARKS, addMark, getDraft, removeMark, resetDraft, setDraft } from './feedback-draft.js'
+import { FEEDBACK_MAX, FEEDBACK_IGNORE, FEEDBACK_IMAGE_MAX, SECTIONS, actFeedback, attentionCount, canGiveFeedback, currentContext, describeElement, feedbackContext, feedbackCopy, feedbackReady, groupItems, isHuge, listFeedback, listFixes, markFrom, urgentByDefault, newRequestId, pastedImageFiles, prepareFeedbackImage, selectorOf, sendFeedback, stageLabel, targetAt, uploadFeedbackShot, wireMark } from './feedback.js'
+import { MAX_MARKS, MAX_SHOTS, addMark, addShot, getDraft, removeMark, removeShot, resetDraft, setDraft, updateShot } from './feedback-draft.js'
 
 describe('the words', () => {
   it('speak the language of the code, ignore the region, and fall back to English', () => {
@@ -111,7 +111,7 @@ describe('the draft', () => {
     expect(getDraft().marks.map(m => [m.n, m.note])).toEqual([[1, 'a'], [2, 'c']])
     expect(getDraft().text).toBe('hello')
     resetDraft()
-    expect(getDraft()).toEqual({ kind: 'bug', text: '', marks: [], requestId: null, urgent: null })
+    expect(getDraft()).toEqual({ kind: 'bug', text: '', marks: [], shots: [], requestId: null, urgent: null })
   })
   it('takes no more places than a request can hold', () => {
     resetDraft()
@@ -119,6 +119,73 @@ describe('the draft', () => {
     expect(addMark({ note: 'one too many' })).toBe(false)
     expect(getDraft().marks).toHaveLength(MAX_MARKS)
     resetDraft()
+  })
+  it('keeps screenshots in the draft, caps them, ignores late updates after removal, and frees preview URLs', () => {
+    resetDraft()
+    const rev = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const k1 = addShot({ name: 'a.png', preview: 'blob:a' })
+    expect(getDraft().shots).toEqual([{ key: k1, name: 'a.png', preview: 'blob:a', state: 'up', id: null }])
+    updateShot(k1, { state: 'ok', id: 'a-1700000000000-12345678' })
+    expect(getDraft().shots[0].state).toBe('ok')
+    removeShot(k1)
+    expect(rev).toHaveBeenCalledWith('blob:a')
+    expect(getDraft().shots).toEqual([])
+    updateShot(k1, { state: 'err' })
+    expect(getDraft().shots).toEqual([])
+    for (let i = 0; i < MAX_SHOTS; i++) expect(addShot({ name: `${i}.png`, preview: `blob:${i}` })).toBeTruthy()
+    expect(addShot({ name: 'extra.png' })).toBe(null)
+    resetDraft()
+    expect(rev).toHaveBeenCalledTimes(MAX_SHOTS + 1)
+    rev.mockRestore()
+  })
+})
+
+describe('pasting and uploading screenshots', () => {
+  it('extracts pasted image files from clipboard items or files, and ignores plain text', () => {
+    const img = new File([new Uint8Array([1, 2, 3])], 'clip.png', { type: 'image/png' })
+    const txt = new File(['hi'], 'note.txt', { type: 'text/plain' })
+    expect(pastedImageFiles(null)).toEqual([])
+    expect(pastedImageFiles({ items: [{ kind: 'string', type: 'text/plain' }], files: [] })).toEqual([])
+    expect(pastedImageFiles({ items: [{ kind: 'file', type: 'image/png', getAsFile: () => img }], files: [] })).toEqual([img])
+    expect(pastedImageFiles({ items: [], files: [txt, img] })).toEqual([img])
+  })
+  it('allows sending with an uploaded screenshot, blocks while uploading, and forwards attachment ids', async () => {
+    expect(feedbackReady('', [], [{ state: 'up', id: null }])).toBe(false)
+    expect(feedbackReady('text', [], [{ state: 'up', id: null }])).toBe(false)
+    expect(feedbackReady('', [], [{ state: 'err', id: null }])).toBe(false)
+    expect(feedbackReady('', [], [{ state: 'ok', id: 'a-1700000000000-12345678' }])).toBe(true)
+    const post = vi.fn().mockResolvedValue({ ok: true })
+    await sendFeedback({ kind: 'bug', text: '', requestId: 'req-12345678', context: {}, attachments: ['a-1700000000000-12345678'] }, post)
+    expect(JSON.parse(post.mock.calls[0][1].body).attachments).toEqual(['a-1700000000000-12345678'])
+    await actFeedback({ id: 'fa-1', action: 'rework', note: '', attachments: ['a-1700000000000-12345678'] }, post)
+    expect(JSON.parse(post.mock.calls[1][1].body).attachments).toEqual(['a-1700000000000-12345678'])
+  })
+  it('prepares small images directly, downscales oversized or non-web images, and uploads to /api/feedback/upload', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])
+    const file = new File([pngBytes], 'screen.png', { type: 'image/png' })
+    const prepped = await prepareFeedbackImage(file)
+    expect(prepped.mime).toBe('image/png')
+    expect(prepped.name).toBe('screen.png')
+    expect(prepped.data).toBeTruthy()
+
+    const big = new File([new Uint8Array(FEEDBACK_IMAGE_MAX + 10)], 'retina.png', { type: 'image/png' })
+    const downscale = vi.fn().mockResolvedValue({ blob: new Blob([pngBytes], { type: 'image/webp' }), mime: 'image/webp' })
+    const shrunk = await prepareFeedbackImage(big, { downscale })
+    expect(downscale).toHaveBeenCalledOnce()
+    expect(shrunk.mime).toBe('image/webp')
+    expect(shrunk.name).toBe('retina.webp')
+
+    await expect(prepareFeedbackImage(new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }))).rejects.toMatchObject({ kind: 'shotBad' })
+
+    const post = vi.fn().mockResolvedValue({ ok: true, id: 'a-1700000000000-12345678', name: 'screen.png', mime: 'image/png', size: pngBytes.length })
+    const uploaded = await uploadFeedbackShot(file, post)
+    expect(post.mock.calls[0][0]).toBe('/api/feedback/upload')
+    expect(uploaded.id).toBe('a-1700000000000-12345678')
+    const fail = (status, data) => async () => { throw Object.assign(new Error('x'), { status, data }) }
+    await expect(uploadFeedbackShot(file, fail(400, {}))).rejects.toMatchObject({ kind: 'shotBad' })
+    await expect(uploadFeedbackShot(file, fail(429, {}))).rejects.toMatchObject({ kind: 'busy' })
+    await expect(uploadFeedbackShot(file, fail(502, {}))).rejects.toMatchObject({ kind: 'shotFail' })
+    await expect(uploadFeedbackShot(file, fail(0, undefined))).rejects.toMatchObject({ kind: 'offline' })
   })
 })
 

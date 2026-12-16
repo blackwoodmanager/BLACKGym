@@ -3020,6 +3020,16 @@ body.resting #totop{bottom:calc(172px + var(--sab))}
 .fb-what{color:var(--label-2)}
 .fb-x{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;color:var(--label-2);flex:none}
 .fb-x .icn{font-size:1rem}
+.fb-hint{margin:6px 2px 0;font-size:var(--fs-footnote);color:var(--label-2)}
+.fb-shots{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.fb-shot{position:relative;width:68px;height:68px;border-radius:10px;overflow:hidden;background:var(--surface-raised);border:var(--hair) solid var(--raised-line);flex:none}
+.fb-shot.is-err{border-color:var(--red)}
+.fb-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.fb-shot.is-up img{opacity:.5}
+.fb-shot-st{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:.6875rem;font-weight:600;padding:4px;text-align:center}
+.fb-shot-st.is-err{background:rgba(210,45,45,.72);font-size:1rem}
+.fb-shot-rm{position:absolute;top:3px;inset-inline-end:3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.72);color:#fff;padding:0;z-index:2}
+.fb-shot-rm .icn{font-size:.75rem}
 /* The marking layer (components/FeedbackMarkup.jsx). Over the page, under the sheets. */
 .fbm-catch{position:fixed;inset:0;z-index:150;cursor:crosshair;touch-action:none}
 .fbm-box{position:absolute;border:2px dashed var(--red);border-radius:6px;pointer-events:none}

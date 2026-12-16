@@ -4,18 +4,46 @@
 import { useSyncExternalStore } from 'react'
 
 export const MAX_MARKS = 10
+export const MAX_SHOTS = 8
 // urgent: null follows the kind (a bug is urgent, an idea waits in the batch) until the owner flips it.
-const fresh = () => ({ kind: 'bug', text: '', marks: [], requestId: null, urgent: null })
+const fresh = () => ({ kind: 'bug', text: '', marks: [], shots: [], requestId: null, urgent: null })
 let draft = fresh()
+let shotSeq = 0
 const subs = new Set()
 const emit = () => subs.forEach(fn => fn())
+const revoke = s => { try { if (s?.preview) URL.revokeObjectURL(s.preview) } catch { /* ignore */ } }
 
 export const getDraft = () => draft
 export const subscribeDraft = fn => { subs.add(fn); return () => subs.delete(fn) }
 export const useDraft = () => useSyncExternalStore(subscribeDraft, getDraft)
 
 export function setDraft(patch) { draft = { ...draft, ...patch }; emit() }
-export function resetDraft() { draft = fresh(); emit() }
+export function resetDraft() { draft.shots.forEach(revoke); draft = fresh(); emit() }
+
+/** Adds a screenshot to the draft; returns its local key or null when full. */
+export function addShot(shot) {
+  if (draft.shots.length >= MAX_SHOTS) return null
+  const key = 's' + (++shotSeq)
+  draft = { ...draft, shots: [...draft.shots, { key, state: 'up', id: null, ...shot }] }
+  emit()
+  return key
+}
+
+/** Updates one screenshot if it is still in the draft (ignores late results after removal or reset). */
+export function updateShot(key, patch) {
+  if (!draft.shots.some(s => s.key === key)) return
+  draft = { ...draft, shots: draft.shots.map(s => s.key === key ? { ...s, ...patch } : s) }
+  emit()
+}
+
+/** Removes one screenshot and frees its preview URL. */
+export function removeShot(key) {
+  const gone = draft.shots.find(s => s.key === key)
+  if (!gone) return
+  revoke(gone)
+  draft = { ...draft, shots: draft.shots.filter(s => s.key !== key) }
+  emit()
+}
 
 /** Adds a place, numbered after the last one; false when the request is full. */
 export function addMark(mark) {

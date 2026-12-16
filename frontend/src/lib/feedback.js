@@ -7,6 +7,9 @@ import { getLang } from './i18n.js'
 
 export const FEEDBACK_MAX = 4000
 export const FEEDBACK_KINDS = ['bug', 'idea']
+export const FEEDBACK_MAX_SHOTS = 8
+export const FEEDBACK_IMAGE_MAX = 3 * 1024 * 1024
+export const FEEDBACK_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 const COPY = {
   en: {
@@ -29,7 +32,9 @@ const COPY = {
     batchEmpty: 'The batch is empty. A request that is not urgent lands here when it is done.', release: 'Release the batch', releasing: 'Going live…',
     releaseLive: 'The batch is going live. Its requests move to "Ready, please check" by themselves.', releaseStuck: 'Stuck? Release again',
     released: 'Release started. The batch goes live in one build.', releaseFail: 'The last release did not go through. The fixes are still in the batch.',
-    toBatch: 'Move to the batch', makeUrgent: 'Make urgent', nowUrgent: 'Urgent now: it goes live as soon as it is done.', nowBatch: 'Moved to the batch.', inBatch: 'batch'
+    toBatch: 'Move to the batch', makeUrgent: 'Make urgent', nowUrgent: 'Urgent now: it goes live as soon as it is done.', nowBatch: 'Moved to the batch.', inBatch: 'batch',
+    shotAdd: 'Add screenshot', shots: 'Screenshots', shotHint: 'You can paste a screenshot right into this field.', shotUp: 'Uploading…',
+    shotBad: 'Could not attach this image. Try PNG, JPEG or WebP up to 3 MB.', shotFail: 'Could not upload screenshot.', shotFull: 'That is the most screenshots for one request.'
   },
   ru: {
     open: 'Сообщить о баге или идее', title: 'Баг или идея', bug: 'Баг', idea: 'Идея',
@@ -51,7 +56,9 @@ const COPY = {
     batchEmpty: 'Пачка пуста. Несрочная заявка попадёт сюда, когда будет готова.', release: 'Выпустить пачку', releasing: 'Выпускаю…',
     releaseLive: 'Пачка выкладывается. Заявки сами перейдут в «Готово, проверьте».', releaseStuck: 'Застряло? Выпустить снова',
     released: 'Выпуск запущен: пачка выйдет одной сборкой.', releaseFail: 'Прошлый выпуск не удался. Правки остались в пачке.',
-    toBatch: 'Перенести в пачку', makeUrgent: 'Сделать срочной', nowUrgent: 'Теперь срочная: выйдет сразу, как будет готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкой'
+    toBatch: 'Перенести в пачку', makeUrgent: 'Сделать срочной', nowUrgent: 'Теперь срочная: выйдет сразу, как будет готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкой',
+    shotAdd: 'Добавить скриншот', shots: 'Скриншоты', shotHint: 'В это поле можно вставить скриншот из буфера обмена.', shotUp: 'Загружаю…',
+    shotBad: 'Не удалось прикрепить картинку. Нужен PNG, JPEG или WebP до 3 МБ.', shotFail: 'Не удалось загрузить скриншот.', shotFull: 'Это максимум скриншотов для одной заявки.'
   },
   uk: {
     open: 'Повідомити про баг чи ідею', title: 'Баг або ідея', bug: 'Баг', idea: 'Ідея',
@@ -73,7 +80,9 @@ const COPY = {
     batchEmpty: 'Пачка порожня. Нетермінова заявка потрапить сюди, коли буде готова.', release: 'Випустити пачку', releasing: 'Випускаю…',
     releaseLive: 'Пачка викладається. Заявки самі перейдуть у «Готово, перевірте».', releaseStuck: 'Застрягло? Випустити знову',
     released: 'Випуск запущено: пачка вийде однією збіркою.', releaseFail: 'Минулий випуск не вдався. Правки лишились у пачці.',
-    toBatch: 'Перенести в пачку', makeUrgent: 'Зробити терміновою', nowUrgent: 'Тепер термінова: вийде одразу, як буде готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкою'
+    toBatch: 'Перенести в пачку', makeUrgent: 'Зробити терміновою', nowUrgent: 'Тепер термінова: вийде одразу, як буде готова.', nowBatch: 'Перенесено в пачку.', inBatch: 'пачкою',
+    shotAdd: 'Додати скриншот', shots: 'Скриншоти', shotHint: 'У це поле можна вставити скриншот із буфера обміну.', shotUp: 'Завантажую…',
+    shotBad: 'Не вдалося прикріпити картинку. Потрібен PNG, JPEG або WebP до 3 МБ.', shotFail: 'Не вдалося завантажити скриншот.', shotFull: 'Це максимум скриншотів для однієї заявки.'
   }
 }
 
@@ -113,20 +122,122 @@ export function newRequestId() {
   return Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join('')
 }
 
-/** Sendable: it fits, and there is something to say: words, or a marked place with a note. */
-export function feedbackReady(text, marks = []) {
+/** Sendable: it fits, no upload is in flight, and there is text, a marked place with a note, or an uploaded screenshot. */
+export function feedbackReady(text, marks = [], shots = []) {
   const n = String(text ?? '').trim().length
-  return n <= FEEDBACK_MAX && (n > 0 || marks.some(m => String(m?.note ?? '').trim()))
+  if (n > FEEDBACK_MAX) return false
+  if ((shots || []).some(s => s?.state === 'up')) return false
+  return n > 0 || (marks || []).some(m => String(m?.note ?? '').trim()) || (shots || []).some(s => s?.state === 'ok' && s?.id)
+}
+
+/** Image files pasted from the clipboard into a text field; returns [] for plain text. */
+export function pastedImageFiles(clipboardData) {
+  if (!clipboardData) return []
+  const fromItems = []
+  for (const item of Array.from(clipboardData.items || [])) {
+    if (item?.kind === 'file' && String(item.type || '').toLowerCase().startsWith('image/')) {
+      const f = item.getAsFile?.()
+      if (f) fromItems.push(f)
+    }
+  }
+  if (fromItems.length) return fromItems
+  return Array.from(clipboardData.files || []).filter(f => f && String(f.type || '').toLowerCase().startsWith('image/'))
+}
+
+function bytesToBase64(bytes) {
+  let out = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(out)
+}
+
+async function blobToBase64(blob) {
+  if (typeof blob?.arrayBuffer === 'function') return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+  return await new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result || '').split(',')[1] || '')
+    r.onerror = () => reject(new Error('read failed'))
+    r.readAsDataURL(blob)
+  })
+}
+
+async function downscaleImage(file) {
+  if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return null
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('decode failed'))
+      el.src = url
+    })
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height
+    if (!w0 || !h0) return null
+    const attempts = [[2048, 'image/webp', 0.85], [2048, 'image/jpeg', 0.82], [1440, 'image/jpeg', 0.72]]
+    for (const [maxSide, mime, quality] of attempts) {
+      const scale = Math.min(1, maxSide / Math.max(w0, h0))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(w0 * scale))
+      canvas.height = Math.max(1, Math.round(h0 * scale))
+      const ctx = canvas.getContext?.('2d')
+      if (!ctx) return null
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise(res => { try { canvas.toBlob(res, mime, quality) } catch { res(null) } })
+      if (blob && FEEDBACK_IMAGE_TYPES.includes(blob.type) && blob.size > 0 && blob.size <= FEEDBACK_IMAGE_MAX) {
+        return { blob, mime: blob.type }
+      }
+    }
+    return null
+  } finally {
+    try { URL.revokeObjectURL(url) } catch { /* ignore */ }
+  }
+}
+
+const shotName = (name, mime) => {
+  const ext = mime === 'image/jpeg' ? 'jpg' : mime.slice('image/'.length)
+  const base = String(name || '').trim().replace(/\.[^.]+$/, '')
+  return `${base || 'screenshot'}.${ext}`
+}
+
+/** Prepares one image file for POST /api/feedback/upload, downscaling oversized or non-web clipboard images. */
+export async function prepareFeedbackImage(file, { downscale = downscaleImage } = {}) {
+  const rawMime = String(file?.type || '').toLowerCase().split(';')[0].trim()
+  const bad = () => Object.assign(new Error('bad image'), { kind: 'shotBad' })
+  if (!file || !rawMime.startsWith('image/') || rawMime === 'image/svg+xml') throw bad()
+  let blob = file, mime = rawMime
+  if (!FEEDBACK_IMAGE_TYPES.includes(mime) || !blob.size || blob.size > FEEDBACK_IMAGE_MAX) {
+    const shrunk = await downscale(file).catch(() => null)
+    if (!shrunk) throw bad()
+    blob = shrunk.blob; mime = shrunk.mime
+  }
+  const data = await blobToBase64(blob)
+  if (!data) throw bad()
+  return { name: shotName(file.name, mime), mime, data }
+}
+
+/** Uploads one screenshot before the request or rework is sent. Resolves { id, name, mime, size }. */
+export async function uploadFeedbackShot(file, post = api, opts) {
+  const payload = await prepareFeedbackImage(file, opts)
+  try {
+    const r = await post('/api/feedback/upload', { method: 'POST', body: JSON.stringify(payload) })
+    if (!r?.id) throw Object.assign(new Error('bad response'), { status: 502 })
+    return { id: r.id, name: r.name || payload.name, mime: r.mime || payload.mime, size: r.size || 0 }
+  } catch (e) {
+    if (e?.kind) throw e
+    const code = e?.data?.code
+    const err = new Error(e?.message || 'upload failed')
+    err.kind = code === 'feedback-off' ? 'off' : e?.status === 429 ? 'busy' : e?.status === 400 ? 'shotBad' : e?.status ? 'shotFail' : 'offline'
+    throw err
+  }
 }
 
 /** Sends it. Resolves { link, duplicate }; rejects with an Error whose `kind` names the words to show. */
 /** Urgent unless chosen otherwise: a bug goes live at once, an idea waits in the batch. */
 export const urgentByDefault = kind => kind !== 'idea'
 
-export async function sendFeedback({ kind, text, requestId, context, marks = [], urgent }, post = api) {
+export async function sendFeedback({ kind, text, requestId, context, marks = [], attachments = [], urgent }, post = api) {
   let r
   try {
-    r = await post('/api/feedback', { method: 'POST', body: JSON.stringify({ kind, text: String(text ?? '').trim(), requestId, context, ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(marks.length ? { marks: marks.map(wireMark) } : {}) }) })
+    r = await post('/api/feedback', { method: 'POST', body: JSON.stringify({ kind, text: String(text ?? '').trim(), requestId, context, ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(marks.length ? { marks: marks.map(wireMark) } : {}), ...(attachments.length ? { attachments } : {}) }) })
   } catch (e) {
     // api() carries the server's body on the error (`data`), and no `status` when nothing answered.
     const code = e?.data?.code
@@ -231,9 +342,9 @@ export const listFixes = (get = api) => get('/api/feedback').then(r => ({ items:
  * accept | rework | reply | cancel | urgent on one request, or release (no id) for the batch;
  * rejects with `kind`: 'stage' (it moved on), 'busy', 'offline' or 'fail'.
  */
-export async function actFeedback({ id, action, note, choice, text, urgent, force }, post = api) {
+export async function actFeedback({ id, action, note, choice, text, attachments = [], urgent, force }, post = api) {
   try {
-    const r = await post('/api/feedback/act', { method: 'POST', body: JSON.stringify({ ...(id ? { id } : {}), action, ...(note ? { note } : {}), ...(choice ? { choice } : {}), ...(text ? { text } : {}), ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(force ? { force: true } : {}) }) })
+    const r = await post('/api/feedback/act', { method: 'POST', body: JSON.stringify({ ...(id ? { id } : {}), action, ...(note ? { note } : {}), ...(choice ? { choice } : {}), ...(text ? { text } : {}), ...(attachments.length ? { attachments } : {}), ...(typeof urgent === 'boolean' ? { urgent } : {}), ...(force ? { force: true } : {}) }) })
     return { stage: typeof r?.stage === 'string' ? r.stage : null }
   } catch (e) {
     const err = new Error(e?.message || 'failed')
