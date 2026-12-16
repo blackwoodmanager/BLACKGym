@@ -128,3 +128,33 @@ describe('who gets the desktop layout', () => {
     expect(DESKTOP_QUERY).toMatch(/hover: hover/)
   })
 })
+
+describe('DeskHome muscles card', () => {
+  it('shows the last 30 days with 30-day target ranges instead of this calendar week', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-11-23T10:00:00')) // Monday
+      const { default: DeskHome } = await import('./DeskHome.jsx')
+      const setsOf = n => Array.from({ length: n }, () => set(60, 10))
+      await mount(DeskHome, {
+        path: '/home',
+        S: {
+          weekStart: 1,
+          workouts: [
+            { id: 'old', d: '2026-10-20', start: Date.parse('2026-10-20T10:00:00'), end: Date.parse('2026-10-20T11:00:00'), name: 'Old', entries: [{ id: '0025', sets: setsOf(20) }] },
+            { id: 'm1', d: '2026-11-01', start: Date.parse('2026-11-01T10:00:00'), end: Date.parse('2026-11-01T11:00:00'), name: 'Push 1', entries: [{ id: '0025', sets: setsOf(25) }] },
+            { id: 'm2', d: '2026-11-22', start: Date.parse('2026-11-22T10:00:00'), end: Date.parse('2026-11-22T11:00:00'), name: 'Push 2', entries: [{ id: '0025', sets: setsOf(20) }] }
+          ]
+        }
+      })
+      const card = container.querySelector('section[aria-label="Sets per muscle, last 30 days"]')
+      expect(card).toBeTruthy()
+      // 25 + 20 = 45 sets from the last 30 days (old workout excluded, Sunday included on a Monday),
+      // evaluated against Chest's 30-day target range 43-86.
+      expect(card.textContent).toContain('45 of 43–86')
+      expect(card.textContent).toContain('in range')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
