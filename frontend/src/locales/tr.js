@@ -5918,4 +5918,12 @@ export default {
   "Where it was done": "Nerede yapıldı",
   "Marked as home: {0}": "Ev olarak işaretlendi: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Ev antrenmanına benziyor: {0}. Ev salondan ayrı tutulsun mu?",
+  // --- routine levels and variants ---
+  "Light day": "Hafif gün",
+  "Medium day": "Orta gün",
+  "Heavy day": "Ağır gün",
+  "Variant": "Varyant",
+  "Variant name": "Varyant adı",
+  "No variant": "Varyant yok",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Bu klasördeki bir egzersiz setine ad ver, örneğin Üst sırt. Planda bir varyant ve bir seviye seçip başlarsın.",
 }

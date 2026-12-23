@@ -5918,4 +5918,12 @@ export default {
   "Where it was done": "Où c’était",
   "Marked as home: {0}": "Marquées comme maison : {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Ressemblent à des séances à la maison : {0}. Séparer la maison de la salle ?",
+  // --- routine levels and variants ---
+  "Light day": "Jour léger",
+  "Medium day": "Jour moyen",
+  "Heavy day": "Jour lourd",
+  "Variant": "Variante",
+  "Variant name": "Nom de la variante",
+  "No variant": "Aucune variante",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Donne un nom à un ensemble d’exercices de ce dossier, comme Haut du dos. Dans Plan, tu choisis une variante et un niveau, puis tu démarres.",
 }

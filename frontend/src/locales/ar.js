@@ -5973,4 +5973,12 @@ export default {
   "Where it was done": "أين تم ذلك",
   "Marked as home: {0}": "تم التعليم كمنزل: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "تبدو كتمارين منزلية: {0}. هل نفصل المنزل عن الصالة؟",
+  // --- routine levels and variants ---
+  "Light day": "يوم خفيف",
+  "Medium day": "يوم متوسط",
+  "Heavy day": "يوم ثقيل",
+  "Variant": "النسخة",
+  "Variant name": "اسم النسخة",
+  "No variant": "بدون نسخة",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "سمِّ مجموعة تمارين في هذا المجلد، مثل أعلى الظهر. في الخطة تختار نسخة ومستوى ثم تبدأ.",
 }

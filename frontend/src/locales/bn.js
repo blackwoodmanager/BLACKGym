@@ -5997,4 +5997,12 @@ export default {
   "Where it was done": "কোথায় করা হয়েছিল",
   "Marked as home: {0}": "বাড়ি হিসেবে চিহ্নিত: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "বাড়ির ওয়ার্কআউটের মতো দেখাচ্ছে: {0}। বাড়িকে জিম থেকে আলাদা রাখবেন?",
+  // --- routine levels and variants ---
+  "Light day": "হালকা দিন",
+  "Medium day": "মাঝারি দিন",
+  "Heavy day": "ভারী দিন",
+  "Variant": "ভ্যারিয়েন্ট",
+  "Variant name": "ভ্যারিয়েন্টের নাম",
+  "No variant": "কোনো ভ্যারিয়েন্ট নেই",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "এই ফোল্ডারে ব্যায়ামের একটি সেটের নাম দিন, যেমন ঊর্ধ্ব পিঠ। প্ল্যানে আপনি একটি ভ্যারিয়েন্ট ও একটি স্তর বেছে নিয়ে শুরু করবেন।",
 }

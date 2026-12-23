@@ -5921,4 +5921,12 @@ export default {
   "Where it was done": "Hol történt",
   "Marked as home: {0}": "Otthonként jelölve: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Otthoni edzésnek tűnik: {0}. Külön kezeljük az otthont a teremtől?",
+  // --- routine levels and variants ---
+  "Light day": "Könnyű nap",
+  "Medium day": "Közepes nap",
+  "Heavy day": "Nehéz nap",
+  "Variant": "Változat",
+  "Variant name": "A változat neve",
+  "No variant": "Nincs változat",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Nevezz el egy gyakorlatsort ebben a mappában, például Felső hát. A Tervben kiválasztasz egy változatot és egy szintet, majd indítasz.",
 }

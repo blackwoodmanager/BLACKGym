@@ -4347,6 +4347,7 @@ export const PT_BR_OVERRIDES = {
   "Where it was done": "Onde foi feito",
   "Marked as home: {0}": "Marcados como casa: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Parecem treinos em casa: {0}. Separar casa da academia?",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Dê um nome a um conjunto de exercícios desta pasta, como Costas superiores. No Plano você escolhe uma variante e um nível, e começa.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

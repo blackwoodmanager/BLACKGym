@@ -5929,4 +5929,12 @@ export default {
   "Where it was done": "ทำที่ไหน",
   "Marked as home: {0}": "ทำเครื่องหมายเป็นบ้าน: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "ดูเหมือนออกกำลังกายที่บ้าน: {0} แยกบ้านออกจากยิมไหม?",
+  // --- routine levels and variants ---
+  "Light day": "วันเบา",
+  "Medium day": "วันปานกลาง",
+  "Heavy day": "วันหนัก",
+  "Variant": "รูปแบบ",
+  "Variant name": "ชื่อรูปแบบ",
+  "No variant": "ไม่มีรูปแบบ",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "ตั้งชื่อชุดท่าออกกำลังกายในโฟลเดอร์นี้ เช่น หลังส่วนบน ในแผน คุณเลือกรูปแบบและระดับ แล้วเริ่มได้เลย",
 }

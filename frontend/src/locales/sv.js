@@ -5965,4 +5965,12 @@ export default {
   "Where it was done": "Var det gjordes",
   "Marked as home: {0}": "Markerade som hemma: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Ser ut som pass hemma: {0}. Hålla hemma åtskilt från gymmet?",
+  // --- routine levels and variants ---
+  "Light day": "Lätt dag",
+  "Medium day": "Medeldag",
+  "Heavy day": "Tung dag",
+  "Variant": "Variant",
+  "Variant name": "Namn på variant",
+  "No variant": "Ingen variant",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Ge en uppsättning övningar i den här mappen ett namn, till exempel Övre rygg. I Plan väljer du en variant och en nivå och startar.",
 }

@@ -5884,4 +5884,12 @@ export default {
   "Where it was done": "Kde to bylo",
   "Marked as home: {0}": "Označeno jako domov: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Vypadají jako domácí tréninky: {0}. Vést domov odděleně od posilovny?",
+  // --- routine levels and variants ---
+  "Light day": "Lehký den",
+  "Medium day": "Střední den",
+  "Heavy day": "Těžký den",
+  "Variant": "Varianta",
+  "Variant name": "Název varianty",
+  "No variant": "Bez varianty",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Pojmenuj sadu cviků v této složce, třeba Horní záda. V Plánu vybereš variantu a úroveň a začneš.",
 }
