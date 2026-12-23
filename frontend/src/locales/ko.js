@@ -5918,4 +5918,12 @@ export default {
   "Where it was done": "운동한 곳",
   "Marked as home: {0}": "집으로 표시됨: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "집 운동으로 보이는 항목: {0}. 집을 헬스장과 따로 관리할까요?",
+  // --- routine levels and variants ---
+  "Light day": "가벼운 날",
+  "Medium day": "보통 날",
+  "Heavy day": "무거운 날",
+  "Variant": "변형",
+  "Variant name": "변형 이름",
+  "No variant": "변형 없음",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "이 폴더 안의 운동 묶음에 이름을 붙이세요. 예: 상부 등. 계획에서 변형과 강도를 고른 뒤 시작합니다.",
 }

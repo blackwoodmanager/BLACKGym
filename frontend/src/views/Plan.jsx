@@ -37,6 +37,7 @@ import {
 } from '../lib/rotation.js'
 import { isOn } from '../lib/modules.js'
 import { groupRoutines, folderOpen, setFolderOpen, folderOf } from '../lib/routine-folders.js'
+import FolderPicker from '../components/FolderPicker.jsx'
 import { isFavRoutine } from '../lib/routine-favs.js'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import { routineSources } from '../lib/session-routines.js'
@@ -536,6 +537,7 @@ function Routines({ S, update, nav }) {
               <Icon name="folder" /><span className="grow">{g.folder}</span><span className="n">{g.routines.length}</span>
               <Icon name="chevronRight" className="chev" />
             </button>
+            {open && <FolderPicker folder={g.folder} routines={routines} />}
             {list}
           </div>
         })}

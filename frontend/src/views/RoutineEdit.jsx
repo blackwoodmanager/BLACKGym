@@ -25,6 +25,7 @@ import { Button, Row, SelectRow, Switch } from '../components/ui.jsx'
 import { shareRoutineSheet } from '../components/RoutineShare.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
 import { RoutineFolderRow } from '../components/RoutineFolder.jsx'
+import { RoutineLevelRows } from '../components/RoutineLevel.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { copyRoutine, deleteRoutine, replaceSlotExercise } from '../lib/routines.js'
 import { markEntryUndone } from '../lib/sync-merge.js'
@@ -529,6 +530,8 @@ export default function RoutineEdit() {
         options={POLICIES_FOR.reps.map(p => ({ value: p, label: t(POLICY_NAME[p]), subtitle: t(POLICY_DESC[p]) }))} />
       {/* Its folder in Plan (Q11): a block, a goal, or Archive. */}
       <RoutineFolderRow r={r} />
+      {/* Its level and variant inside that folder: Plan picks one of them and starts it. */}
+      <RoutineLevelRows r={r} />
       {/* Home or gym (lib/workout-kind.js): the kind its workouts start as. Left to the place, it
           follows where you are when you start it. */}
       <SelectRow icon={kindIcon(routineKind(r) || 'gym')} iconTint={routineKind(r) ? kindColor(S, routineKind(r)) : undefined} title={t('Home or gym')} sheetTitle={t('Home or gym')}

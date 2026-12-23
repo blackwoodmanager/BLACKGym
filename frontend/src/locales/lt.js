@@ -5914,4 +5914,12 @@ export default {
   "Where it was done": "Kur tai buvo",
   "Marked as home: {0}": "Pažymėta kaip namai: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Panašu į treniruotes namuose: {0}. Atskirti namus nuo salės?",
+  // --- routine levels and variants ---
+  "Light day": "Lengva diena",
+  "Medium day": "Vidutinė diena",
+  "Heavy day": "Sunki diena",
+  "Variant": "Variantas",
+  "Variant name": "Varianto pavadinimas",
+  "No variant": "Be varianto",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Pavadink šiame aplanke esantį pratimų rinkinį, pavyzdžiui, Viršutinė nugara. Plane pasirenki variantą ir lygį, tada pradedi.",
 }

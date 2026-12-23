@@ -5884,4 +5884,12 @@ export default {
   "Where it was done": "کجا انجام شد",
   "Marked as home: {0}": "به‌عنوان خانه علامت خورد: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "شبیه تمرین خانه: {0}. خانه از باشگاه جدا شود؟",
+  // --- routine levels and variants ---
+  "Light day": "روز سبک",
+  "Medium day": "روز متوسط",
+  "Heavy day": "روز سنگین",
+  "Variant": "گونه",
+  "Variant name": "نام گونه",
+  "No variant": "بدون گونه",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "به مجموعه‌ای از تمرین‌ها در این پوشه نام بده، مثلاً پشت بالا. در برنامه یک گونه و یک سطح انتخاب می‌کنی و شروع می‌کنی.",
 }

@@ -5922,4 +5922,12 @@ export default {
   "Where it was done": "Где это было",
   "Marked as home: {0}": "Отмечено как дом: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Похоже на домашние тренировки: {0}. Вести дом отдельно от зала?",
+  // --- routine levels and variants ---
+  "Light day": "Лёгкий день",
+  "Medium day": "Средний день",
+  "Heavy day": "Тяжёлый день",
+  "Variant": "Вариант",
+  "Variant name": "Название варианта",
+  "No variant": "Без варианта",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Назови набор упражнений в этой папке, например «Верх спины». В Плане выбираешь вариант и уровень, затем начинаешь.",
 }

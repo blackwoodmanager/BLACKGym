@@ -5884,4 +5884,12 @@ export default {
   "Where it was done": "Đã tập ở đâu",
   "Marked as home: {0}": "Đã đánh dấu là nhà: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Trông giống buổi tập tại nhà: {0}. Tách nhà khỏi phòng tập?",
+  // --- routine levels and variants ---
+  "Light day": "Ngày nhẹ",
+  "Medium day": "Ngày vừa",
+  "Heavy day": "Ngày nặng",
+  "Variant": "Biến thể",
+  "Variant name": "Tên biến thể",
+  "No variant": "Không có biến thể",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Đặt tên cho một bộ bài tập trong thư mục này, ví dụ Lưng trên. Trong Kế hoạch, bạn chọn một biến thể và một mức, rồi bắt đầu.",
 };

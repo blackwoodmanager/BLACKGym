@@ -5918,4 +5918,12 @@ export default {
   "Where it was done": "在哪里做的",
   "Marked as home: {0}": "已标记为家：{0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "看起来像居家训练：{0}。要把家和健身房分开吗？",
+  // --- routine levels and variants ---
+  "Light day": "轻量日",
+  "Medium day": "中等日",
+  "Heavy day": "重量日",
+  "Variant": "版本",
+  "Variant name": "版本名称",
+  "No variant": "无版本",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "为此文件夹中的一组动作起个名字，例如上背。在计划中选择版本和强度，然后开始。",
 }

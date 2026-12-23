@@ -5883,4 +5883,12 @@ export default {
   "Where it was done": "Di mana dilakukan",
   "Marked as home: {0}": "Ditandai sebagai rumah: {0}",
   "Look like home workouts: {0}. Keep home apart from the gym?": "Terlihat seperti latihan di rumah: {0}. Pisahkan rumah dari gym?",
+  // --- routine levels and variants ---
+  "Light day": "Hari ringan",
+  "Medium day": "Hari sedang",
+  "Heavy day": "Hari berat",
+  "Variant": "Varian",
+  "Variant name": "Nama varian",
+  "No variant": "Tanpa varian",
+  "Name a set of exercises in this folder, like Upper back. In Plan you pick a variant and a level, then start.": "Beri nama satu set latihan di folder ini, misalnya Punggung atas. Di Rencana kamu memilih varian dan level, lalu mulai.",
 };
